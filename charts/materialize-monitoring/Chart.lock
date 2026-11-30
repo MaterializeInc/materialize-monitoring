@@ -19,7 +19,7 @@ dependencies:
   version: 5.26.0
 - name: alertmanager
   repository: oci://ghcr.io/prometheus-community/charts
-  version: 2.5.1
+  version: 2.5.2
 - name: kube-state-metrics
   repository: oci://ghcr.io/prometheus-community/charts
   version: 9.1.0
@@ -32,5 +32,5 @@ dependencies:
 - name: prometheus-postgres-exporter
   repository: oci://ghcr.io/prometheus-community/charts
   version: 8.2.5
-digest: sha256:e9b04e2a53448308f20e45762c091856c0ad8abe1a5691b8defb34ddf36084a6
-generated: "2026-11-24T21:02:48.145178482Z"
+digest: sha256:cdcd6490fb33f810bb7a415fc29a2afcc60fa3ebd105210046a96616272da84d
+generated: "2026-11-30T20:32:56.139908364Z"
