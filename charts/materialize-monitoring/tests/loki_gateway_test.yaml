@@ -469,8 +469,9 @@ tests:
           errorPattern: 'connections.datasources.loki.url dials "loki-gateway.test-monitoring.svc", which is not a SAN'
 
   # --- registry profiles -------------------------------------------------------
-  # Chainguard publishes no `-alpine-slim` tag, so inheriting values.yaml's would
-  # name an image that does not exist.
+  # Chainguard publishes no `-alpine-slim` tag and keeps only the newest patch
+  # of a release line, so inheriting values.yaml's tag would name an image that
+  # does not exist. The profile names the release line.
   - it: gives the Chainguard nginx a tag Chainguard publishes
     values:
       - ../profiles/registry/chainguard.values.yaml
@@ -478,4 +479,4 @@ tests:
     asserts:
       - matchRegex:
           path: spec.template.spec.containers[0].image
-          pattern: '^cgr\.dev/<ORG>/nginx:\d+\.\d+\.\d+$'
+          pattern: '^cgr\.dev/<ORG>/nginx:\d+\.\d+$'

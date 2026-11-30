@@ -56,6 +56,22 @@ tests:
           path: spec.template.spec.imagePullSecrets[0].name
           value: "<REPLACE-ME>"
 
+  # The postgres-exporter reads no global either, and its key takes bare names:
+  # the chart writes `- name:` around each entry itself.
+  - it: pull secret reaches the postgres-exporter, which reads no global for it
+    set:
+      tags.postgres-exporter: true
+      postgres-exporter.targets:
+        - {name: consensus, host: db.example.com}
+    values:
+      - ../profiles/registry/pull-secret.values.yaml
+    template: ../charts/postgres-exporter/templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value:
+            - name: "<REPLACE-ME>"
+
   # Alloy is the odd one out: it reads `global.image.pullSecrets` and never
   # `global.imagePullSecrets`, so a values file carrying only the latter leaves
   # the whole pipeline pulling anonymously.
@@ -162,6 +178,9 @@ tests:
   # ---------------------------------------------------------------------------
   # Vendor profiles
   # ---------------------------------------------------------------------------
+  # Every Chainguard pattern ends on a release line, such as `v0.42`. Chainguard
+  # keeps only the newest patch of a line, so the profile names the line and a
+  # patch tag inherited from `values.yaml` is the regression these catch.
   - it: chainguard profile repoints Loki
     values:
       - ../profiles/registry/chainguard.values.yaml
@@ -169,7 +188,7 @@ tests:
     asserts:
       - matchRegex:
           path: spec.template.spec.containers[0].image
-          pattern: '^cgr\.dev/<ORG>/loki:'
+          pattern: '^cgr\.dev/<ORG>/loki:[0-9]+\.[0-9]+$'
 
   # memcached had no `registry` key until Loki 18.11.0, so the profiles used to
   # carry the host in `repository`. Once the key appeared that double-prefixed
@@ -181,7 +200,34 @@ tests:
     asserts:
       - matchRegex:
           path: spec.template.spec.containers[0].image
-          pattern: '^cgr\.dev/<ORG>/memcached:'
+          pattern: '^cgr\.dev/<ORG>/memcached:[0-9]+\.[0-9]+$'
+
+  - it: chainguard profile repoints the Loki gateway and its access-log exporter
+    set:
+      loki.gateway.metrics.enabled: true
+    values:
+      - ../profiles/registry/chainguard.values.yaml
+    template: ../charts/loki/templates/gateway/deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: '^cgr\.dev/<ORG>/nginx:[0-9]+\.[0-9]+$'
+      - matchRegex:
+          path: spec.template.spec.containers[1].image
+          pattern: '^cgr\.dev/<ORG>/access-log-exporter:[0-9]+\.[0-9]+$'
+
+  - it: chainguard profile repoints the postgres-exporter
+    set:
+      tags.postgres-exporter: true
+      postgres-exporter.targets:
+        - {name: consensus, host: db.example.com}
+    values:
+      - ../profiles/registry/chainguard.values.yaml
+    template: ../charts/postgres-exporter/templates/deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].image
+          pattern: '^cgr\.dev/<ORG>/prometheus-postgres-exporter:v[0-9]+\.[0-9]+$'
 
   - it: chainguard profile repoints Thanos through the subchart's own globals
     values:
@@ -190,12 +236,22 @@ tests:
     asserts:
       - matchRegex:
           path: spec.template.spec.containers[0].image
-          pattern: '^cgr\.dev/<ORG>/thanos:'
+          pattern: '^cgr\.dev/<ORG>/thanos:v[0-9]+\.[0-9]+$'
+
+  # The rule-import sidecar runs a shell script that calls `curl`, and
+  # Chainguard's `kubectl` variants carry none, so the profile leaves it alone.
+  - it: chainguard profile leaves the Ruler's rule-import sidecar upstream
+    values:
+      - ../profiles/registry/chainguard.values.yaml
+    template: ../charts/thanos/templates/ruler/statefulset.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[?(@.name != "ruler")].image
+          pattern: '^docker\.io/alpine/kubectl:'
 
   # This chart's `image.repository` carries the registry host inline. The
   # config-reloader sidecar is on by default and the subchart renders it first,
-  # so both images are in play and both have to move. The tag has to move too:
-  # the inherited one carries upstream's `-distroless` suffix.
+  # so both images are in play and both have to move.
   - it: chainguard profile repoints Alertmanager, whose repository holds the host
     values:
       - ../profiles/registry/chainguard.values.yaml
@@ -203,10 +259,10 @@ tests:
     asserts:
       - matchRegex:
           path: spec.template.spec.containers[1].image
-          pattern: '^cgr\.dev/<ORG>/prometheus-alertmanager:v[0-9.]+$'
+          pattern: '^cgr\.dev/<ORG>/prometheus-alertmanager:v[0-9]+\.[0-9]+$'
       - matchRegex:
           path: spec.template.spec.containers[0].image
-          pattern: '^cgr\.dev/<ORG>/prometheus-config-reloader:'
+          pattern: '^cgr\.dev/<ORG>/prometheus-config-reloader:v[0-9]+\.[0-9]+$'
 
   # `distroless: true` appends `-distroless` to the tag — an upstream quay.io
   # naming convention that resolves to nothing at any of the three vendors.
@@ -217,7 +273,7 @@ tests:
     asserts:
       - matchRegex:
           path: spec.template.spec.containers[0].image
-          pattern: '^cgr\.dev/<ORG>/prometheus-node-exporter:v[0-9.]+$'
+          pattern: '^cgr\.dev/<ORG>/prometheus-node-exporter:v[0-9]+\.[0-9]+$'
 
   - it: chainguard profile repoints the uninstall hook's kubectl
     values:
@@ -226,7 +282,7 @@ tests:
     asserts:
       - matchRegex:
           path: spec.template.spec.containers[0].image
-          pattern: '^cgr\.dev/<ORG>/kubectl:'
+          pattern: '^cgr\.dev/<ORG>/kubectl:v[0-9]+\.[0-9]+$'
 
   - it: docker hardened images profile applies the dhi- mirror prefix
     values:

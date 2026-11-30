@@ -522,6 +522,27 @@ tests:
       - notMatchRegexRaw:
           pattern: "pins no version"
 
+  # The docs tell operators that a hardened image with no shell still installs
+  # plugins. That holds because the list reaches the Grafana server as a
+  # preinstall setting, and not as upstream's `GF_INSTALL_PLUGINS`, which only
+  # the image's shell entrypoint reads.
+  - it: hands the plugin list to the Grafana server, not to a shell entrypoint
+    set:
+      grafana.plugins:
+        - grafana-clock-panel@2.1.8
+    template: ../charts/grafana/templates/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[?(@.name == "grafana")].env
+          any: true
+          content:
+            name: GF_PLUGINS_PREINSTALL_SYNC
+      - notContains:
+          path: spec.template.spec.containers[?(@.name == "grafana")].env
+          any: true
+          content:
+            name: GF_INSTALL_PLUGINS
+
   # --- read-only root filesystem --------------------------------------------
 
   # Both halves were measured on a live Grafana 13 rather than inferred. With

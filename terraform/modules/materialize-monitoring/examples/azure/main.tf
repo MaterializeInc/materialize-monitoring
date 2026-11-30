@@ -69,4 +69,15 @@ module "monitoring" {
   }
 
   node_selector = { workload = "generic" }
+
+  # Docker Hardened Images through a pull-through cache: the vendor profile and
+  # the registry mapping composed, which is the one case where the mapping
+  # rewrites a vendor's registry rather than an upstream one.
+  hardened_images = {
+    vendor       = "docker-hardened-images"
+    organization = "example-org"
+  }
+  image_registries = {
+    "docker.io" = "registry.example.com/dockerhub"
+  }
 }

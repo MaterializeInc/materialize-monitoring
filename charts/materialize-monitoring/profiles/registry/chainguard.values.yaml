@@ -21,37 +21,56 @@
 # ---------------------------------------------------------------------------
 # Read this before rolling it out
 # ---------------------------------------------------------------------------
-# **Tags are inherited, not restated.** The chart pins each image's tag in its
-# own `values.yaml` rather than inheriting it from a subchart's `appVersion` or
-# defaults, and this profile leaves `tag` alone, so the version stays pinned in
-# exactly one place and Renovate keeps owning it. Chainguard
-# tracks upstream versions but does not always spell them identically —
-# a leading `v` is commonly dropped. Confirm before you install:
+# **Tags are restated as release lines.** Chainguard rebuilds only the newest
+# patch of each release line it supports, and a repository added to your
+# organization holds only those tags. The exact patch the chart pins in its own
+# `values.yaml` is therefore a tag that stops getting fixes as soon as the next
+# patch ships, and that fails with `MANIFEST_UNKNOWN` in a repository added
+# after that. So every image below names the release line of the chart's pin
+# instead, such as `v0.42` for `v0.42.5`, which Chainguard moves to each new
+# patch.
 #
-#   crane ls cgr.dev/<ORG>/thanos
+# Three things follow from that:
 #
-# and add an explicit `tag:` here for any image whose string differs.
+#   * **The tags float.** A pod that restarts can pull a newer patch than its
+#     neighbors run. To hold a patch, set the image's `digest` or `sha` key
+#     where its subchart has one, or set `tag` to an exact version you have
+#     confirmed is in your organization.
+#   * **Renovate tracks them through the upstream image.** Chainguard's
+#     registry lists tags only for the repositories an organization is
+#     entitled to, so the `# renovate:` comment above each tag names the image
+#     the chart pins, and the tag moves in the pull request that moves the
+#     chart's pin to a new release line. `make terraform-render` fails when
+#     the two fall out of step. Keep each comment on the line above its `tag`.
+#   * **A release line resolves only while Chainguard supports it.** For most
+#     images that is the newest line alone. List what is maintained, which
+#     needs no pull access:
 #
-# **The Thanos Ruler's rule-import sidecar needs a shell and `curl`.** Its
-# entrypoint is `/bin/sh /scripts/import.sh`, and the script POSTs `/-/reload`
-# with curl — so the `kubectl` named below has to be a variant carrying both,
-# which for Chainguard means a `-dev` tag. A distroless `kubectl` renders,
-# schedules, and then crash-loops, and the Ruler quietly stops picking up rule
-# changes while its main container stays healthy.
+#       chainctl images catalog --name thanos --all-tags
+#
+# Chainguard publishes every tag both with and without the leading `v`, so each
+# tag keeps the spelling of the chart's pin. It publishes no counterpart for
+# upstream's `-alpine`, `-alpine-slim`, and `-distroless` variants, so those
+# suffixes are dropped.
 #
 # **Check the UID each image expects.** This is the failure mode that bites,
 # because it renders and schedules cleanly and then crash-loops. Chainguard
-# images run as their own non-root UID, which is generally not the UID the
-# upstream chart writes into `securityContext` — Grafana's chart assumes 472,
-# Loki's assumes 10001. When they disagree the container cannot write its data
-# directory. Verify the image's UID and align `grafana.securityContext`,
-# `loki.<component>.podSecurityContext`, and `thanos.global.podSecurityContext`
+# images run as their own non-root UID, 65532, which is generally not the UID
+# the upstream chart writes into `securityContext` — Grafana's chart assumes
+# 472, Loki's assumes 10001. When they disagree the container may be unable to
+# write its data directory. Verify the image's UID and align
+# `loki.<component>.podSecurityContext` and `thanos.global.podSecurityContext`
 # to match before pointing this at anything with a PVC attached.
 #
-# **Grafana plugins stop working.** These images ship no shell and no package
-# manager, so the `grafana.plugins` list — which installs at container start —
-# silently gets you a Grafana without those plugins. Bake them into a derived
-# image instead. The same note is on `grafana.image` in `values.yaml`.
+# Grafana's image leaves `/var/lib/grafana` and `/var/log/grafana` writable by
+# any UID, so the chart's 472 can write them. `kubectl` runs as 65532, which is
+# what the cleanup hook's `securityContext` already sets.
+#
+# **Grafana plugins install as they do upstream.** The subchart passes
+# `grafana.plugins` to the Grafana server as `GF_PLUGINS_PREINSTALL_SYNC`, and
+# the server installs them itself, so nothing depends on a shell or a package
+# manager. It needs the same network access to the plugin catalog. The image
+# keeps upstream's `run.sh` and a busybox shell, and has no package manager.
 #
 # ---------------------------------------------------------------------------
 # What is deliberately left on its upstream registry
@@ -61,10 +80,15 @@
 #     mzmon-alloy`, a Materialize build carrying the custom components the
 #     pipelines are written against. A stock Alloy fails config validation at
 #     startup. Swapping it is a rebuild, not a retag.
-#   * **The Loki gateway's access-log exporter**
-#     (`loki.gateway.metrics.image`) — Chainguard publishes no equivalent.
-#     Set `loki.gateway.metrics.enabled: false` to run without it; the gateway
-#     then exports no request metrics.
+#   * **The Thanos Ruler's rule-import sidecar**
+#     (`thanos.ruler.autoImportPrometheusRules.sidecar.image`) — its entrypoint
+#     is `/bin/sh /scripts/import.sh`, and the script calls `kubectl` and then
+#     POSTs `/-/reload` with `curl`. Chainguard's `kubectl` has no shell. Its
+#     `kubectl:*-dev` has a shell and `wget` but no `curl`, so the script runs
+#     and every reload fails: the Ruler keeps the rules it started with while
+#     its main container stays healthy. To move this image, build one that
+#     carries `kubectl`, a shell, and `curl`, for example with Chainguard's
+#     Custom Assembly, and name it under that key.
 
 # --- Loki --------------------------------------------------------------------
 # `imagePullSecrets` for these pods comes from `pull-secret.values.yaml`; Loki
@@ -74,10 +98,14 @@ loki:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/loki"
+      # renovate: datasource=docker packageName=docker.io/grafana/loki
+      tag: "3.7"
   lokiCanary:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/loki-canary"
+      # renovate: datasource=docker packageName=docker.io/grafana/loki-canary
+      tag: "3.7"
   # Loki 18.11.0 gave these two a `registry` key of their own and renamed the
   # memcached repository to `library/memcached`. Before that the host had to ride
   # along inside `repository`, which double-prefixed once the key appeared.
@@ -89,31 +117,47 @@ loki:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/memcached"
+      # renovate: datasource=docker packageName=docker.io/library/memcached
+      tag: "1.6"
   memcachedExporter:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/memcached-exporter"
+      # renovate: datasource=docker packageName=docker.io/prom/memcached-exporter
+      tag: "v0.18"
   # Chainguard publishes no `nginx-unprivileged` variant because its `nginx`
   # already runs non-root.
-  #
-  # **The second tag this file restates.** `values.yaml` pins nginx's
-  # `-alpine-slim` variant, a suffix Chainguard does not publish, so inheriting
-  # the tag names an image that does not exist. This is the same nginx version
-  # without the suffix; move it with `loki.gateway.image.tag`.
   gateway:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/nginx"
-      tag: "1.31.9"
+      # renovate: datasource=docker packageName=docker.io/nginx/nginx-unprivileged
+      tag: "1.31"
+    # The access-log exporter sidecar.
+    metrics:
+      image:
+        registry: "cgr.dev"
+        repository: "<ORG>/access-log-exporter"
+        # renovate: datasource=docker packageName=ghcr.io/jkroepke/access-log-exporter
+        tag: "1.0"
   sidecar:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/k8s-sidecar"
+      # renovate: datasource=docker packageName=docker.io/kiwigrid/k8s-sidecar
+      tag: "2.14"
+  # Inert unless a component turns on `statefulSetRecreateJob.enabled`.
+  #
+  # The subchart's default tag is the API server's full version string, which
+  # Chainguard does not publish. Set this to your cluster's minor version.
+  #
+  # Moved by hand, with the uninstall hook's tag at the end of this file.
   defaults:
     statefulSetRecreateJob:
       image:
         registry: "cgr.dev"
         repository: "<ORG>/kubectl"
+        tag: "v1.36"
 
 # --- Thanos ------------------------------------------------------------------
 # One image drives every Thanos component; the chart exposes no per-component
@@ -124,41 +168,35 @@ thanos:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/thanos"
-  ruler:
-    autoImportPrometheusRules:
-      sidecar:
-        image:
-          registry: "cgr.dev"
-          repository: "<ORG>/kubectl"
-          # -dev, because this sidecar runs a shell script and curls the Ruler's
-          # reload endpoint. The default image is distroless and would
-          # crash-loop. This is one of three tags this file overrides (the Loki
-          # gateway's and Alertmanager's are the others), and it overrides the
-          # base chart's pinned version rather than the upstream default -- so
-          # it floats where everything else here is pinned. Pin it to a
-          # versioned `-dev` tag if your catalog carries one.
-          tag: "latest-dev"
+      # renovate: datasource=docker packageName=quay.io/thanos/thanos
+      tag: "v0.42"
 
 # --- Grafana -----------------------------------------------------------------
 grafana:
   image:
     registry: "cgr.dev"
     repository: "<ORG>/grafana"
-    # The chart pins Grafana's tag explicitly rather than tracking the
-    # subchart's appVersion, so it carries over as-is. Confirm the tag exists in
-    # your org before install.
+    # renovate: datasource=docker packageName=docker.io/grafana/grafana
+    tag: "13.3"
   sidecar:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/k8s-sidecar"
+      # renovate: datasource=docker packageName=docker.io/kiwigrid/k8s-sidecar
+      tag: "2.14"
   initChownData:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/busybox"
+      # renovate: datasource=docker packageName=docker.io/library/busybox
+      tag: "1.38"
   downloadDashboardsImage:
     registry: "cgr.dev"
     repository: "<ORG>/curl"
-  # Inert unless `grafana.imageRenderer.enabled` is turned on.
+    # renovate: datasource=docker packageName=docker.io/curlimages/curl
+    tag: "8.23"
+  # Inert unless `grafana.imageRenderer.enabled` is turned on. The subchart
+  # pins no version for it, so it stays on `latest`.
   imageRenderer:
     image:
       registry: "cgr.dev"
@@ -168,33 +206,40 @@ grafana-operator:
   image:
     registry: "cgr.dev"
     repository: "<ORG>/grafana-operator"
+    # renovate: datasource=docker packageName=ghcr.io/grafana/grafana-operator
+    tag: "v5.26"
 
 # --- Alertmanager ------------------------------------------------------------
 # This chart's `image.repository` carries the registry host inline — it has no
 # separate `registry` key.
-#
-# **The third tag this file restates.** `values.yaml` pins upstream's
-# `-distroless` variant, a suffix Chainguard does not publish, so inheriting
-# the tag names an image that does not exist. This is the same Alertmanager
-# version without the suffix; move it with `alertmanager.image.tag`.
 alertmanager:
   image:
     repository: "cgr.dev/<ORG>/prometheus-alertmanager"
-    tag: "v0.35.0"
+    # renovate: datasource=docker packageName=quay.io/prometheus/alertmanager
+    tag: "v0.35"
   configmapReload:
     image:
       repository: "cgr.dev/<ORG>/prometheus-config-reloader"
+      # renovate: datasource=docker packageName=quay.io/prometheus-operator/prometheus-config-reloader
+      tag: "v0.95"
 
 # --- Cluster metrics ---------------------------------------------------------
 kube-state-metrics:
   image:
     registry: "cgr.dev"
     repository: "<ORG>/kube-state-metrics"
+    # renovate: datasource=docker packageName=registry.k8s.io/kube-state-metrics/kube-state-metrics
+    tag: "v2.20"
 
+# Chainguard no longer maintains the `v1.12` line the chart pins, so this names
+# the line it does maintain. That is one minor version ahead of the node
+# exporter the chart is tested with.
 node-exporter:
   image:
     registry: "cgr.dev"
     repository: "<ORG>/prometheus-node-exporter"
+    # renovate: datasource=docker packageName=quay.io/prometheus/node-exporter
+    tag: "v1.13"
     # `distroless: true` appends `-distroless` to the tag, which is a naming
     # convention of the upstream quay.io repository and does not exist here.
     # Leaving it on resolves to a tag that is not published.
@@ -205,6 +250,21 @@ node-exporter:
 metrics-server:
   image:
     repository: "cgr.dev/<ORG>/metrics-server"
+    # renovate: datasource=docker packageName=registry.k8s.io/metrics-server/metrics-server
+    tag: "v0.9"
+
+# --- PostgreSQL exporter -----------------------------------------------------
+# Inert unless `tags.postgres-exporter` is on.
+#
+# Chainguard no longer maintains the `v0.20` line the chart pins, so this names
+# the line it does maintain. That is one minor version ahead of the exporter
+# the chart's dashboards and alerts are tested with.
+postgres-exporter:
+  image:
+    registry: "cgr.dev"
+    repository: "<ORG>/prometheus-postgres-exporter"
+    # renovate: datasource=docker packageName=quay.io/prometheuscommunity/postgres-exporter
+    tag: "v0.21"
 
 # --- The uninstall hook ------------------------------------------------------
 # The `pre-delete` Job that clears grafana-operator's finalizers. Its pull secret
@@ -215,8 +275,13 @@ metrics-server:
 #
 # Keep the tag within one minor of your API server, per Kubernetes' version-skew
 # policy — the same rule that governs the upstream default.
+#
+# This tag carries no Renovate annotation. A Kubernetes minor version is chosen
+# for the clusters the chart supports, so it moves by hand with the chart's own
+# `cleanup.grafanaOperator.image.tag`.
 cleanup:
   grafanaOperator:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/kubectl"
+      tag: "v1.36"

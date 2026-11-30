@@ -53,10 +53,12 @@
 # `loki.<component>.podSecurityContext`, and `thanos.global.podSecurityContext`
 # to match before pointing this at anything with a PVC attached.
 #
-# **Grafana plugins stop working.** These images ship no shell and no package
-# manager, so the `grafana.plugins` list — which installs at container start —
-# silently gets you a Grafana without those plugins. Bake them into a derived
-# image instead. The same note is on `grafana.image` in `values.yaml`.
+# **Grafana plugins install without a shell.** Docker's guide for the image
+# says it runs `grafana server` directly and ships no shell, so upstream's
+# `GF_INSTALL_PLUGINS` does nothing there. The chart does not use it: the
+# subchart passes `grafana.plugins` to the Grafana server as
+# `GF_PLUGINS_PREINSTALL_SYNC`, and the server installs them itself. It needs
+# the same network access to the plugin catalog.
 #
 # ---------------------------------------------------------------------------
 # What is deliberately left on its upstream registry
@@ -66,10 +68,6 @@
 #     Materialize build carrying the custom components the pipelines are written
 #     against. A stock Alloy fails config validation at startup. Swapping it is a
 #     rebuild, not a retag.
-#   * **The Loki gateway's access-log exporter**
-#     (`loki.gateway.metrics.image`) — DHI is the only one of the three vendors
-#     that publishes this one, so it *is* retagged below. Noted here only
-#     because the other two profiles cannot.
 
 # --- Loki --------------------------------------------------------------------
 # `imagePullSecrets` for these pods comes from `pull-secret.values.yaml`; Loki
@@ -108,8 +106,7 @@ loki:
     image:
       registry: "docker.io"
       repository: "<ORG>/dhi-nginx"
-    # The gateway's access-log exporter sidecar. DHI is the only one of the
-    # three vendors that publishes this one.
+    # The access-log exporter sidecar.
     metrics:
       image:
         registry: "docker.io"

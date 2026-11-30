@@ -167,4 +167,13 @@ module "monitoring" {
     disabled               = ["pods-stuck-in-waiting"]
     infra_workloads        = { core = ["coredns", "kube-dns", "netd", "konnectivity-agent"] }
   }
+
+  # Chainguard's builds, pulled with a credential. The render check requires the
+  # organization in the place of the profile's placeholder, and the pull secret
+  # on every pod, the postgres-exporter's included.
+  hardened_images = {
+    vendor       = "chainguard"
+    organization = "example-org"
+  }
+  image_pull_secrets = ["example-chainguard-credentials"]
 }

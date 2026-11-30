@@ -287,6 +287,16 @@ resource "helm_release" "monitoring" {
       EOT
     }
 
+    # A precondition rather than a variable validation, which can't read a second
+    # variable at this module's minimum Terraform version.
+    precondition {
+      condition     = !contains(keys(var.image_registries), "cgr.dev") || local.hardened_vendor == "chainguard"
+      error_message = <<-EOT
+        image_registries maps cgr.dev, but no image comes from it unless hardened_images.vendor is
+        "chainguard". Set hardened_images, or remove the cgr.dev entry.
+      EOT
+    }
+
     # Here rather than on a dashboards release, because a selection that matches
     # nothing installs none of them, and a precondition on a resource with no
     # instances never runs. Each dashboards chart refuses a selection that matches

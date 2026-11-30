@@ -577,6 +577,8 @@ locals {
     local.secret_filter_document,
     # Pod annotations only, which deep-merge with any other; see trust_bundle.tf.
     local.trust_bundle_document,
+    # Nothing above writes an image, a registry or a pull secret; see images.tf.
+    local.image_documents,
   )
 
   # The caller stays last, so `additional_values` still overrides everything —

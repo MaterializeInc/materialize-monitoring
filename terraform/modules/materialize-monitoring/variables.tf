@@ -1179,6 +1179,119 @@ variable "postgres_exporter_passwords" {
 }
 
 # ==============================================================================
+# Images
+# ==============================================================================
+# The Terraform equivalents of the chart's `profiles/registry/` overlays. Each
+# reads its overlay from the chart directory and fills in the placeholders; see
+# images.tf.
+
+variable "image_registries" {
+  description = <<-EOT
+    Where to pull images from, keyed by the registry the chart names for them. Each value replaces
+    its key at the front of every image reference, so it's a registry host with an optional path,
+    such as `registry.example.com/dockerhub`. A registry you leave out keeps its images where they
+    are.
+
+    The chart's default images come from `docker.io`, `quay.io`, `ghcr.io`, and `registry.k8s.io`.
+    The repository path and the tag carry over unchanged, so the target has to serve the same
+    paths: a pull-through cache or a mirror with one project per upstream registry. For a mirror
+    that serves every upstream under one path, give all of them the same value.
+
+    With `hardened_images` set, the mapping also applies to the registry that vendor's images come
+    from: `cgr.dev` for Chainguard, `docker.io` for Docker Hardened Images.
+
+    This is the chart's `profiles/registry/mirror.values.yaml`. If your nodes already redirect
+    pulls, through containerd's `hosts.toml` or an OpenShift `ImageDigestMirrorSet`, leave this
+    empty, because a rewritten reference bypasses that redirect.
+  EOT
+  type        = map(string)
+  default     = {}
+  nullable    = false
+
+  validation {
+    condition = alltrue([
+      for host in keys(var.image_registries) :
+      contains(["docker.io", "quay.io", "ghcr.io", "registry.k8s.io", "cgr.dev"], host)
+    ])
+    error_message = "image_registries keys must be registries the chart pulls from: docker.io, quay.io, ghcr.io, registry.k8s.io, or cgr.dev."
+  }
+
+  validation {
+    condition = alltrue([
+      for target in values(var.image_registries) :
+      can(regex("^[^\\s/:]+(:[0-9]+)?(/[^\\s/]+)*$", target))
+    ])
+    error_message = "image_registries values must be a registry host with an optional port and path, with no scheme and no trailing slash, such as registry.example.com/dockerhub."
+  }
+}
+
+# Keep this type expression free of blank lines and comments: terraform-docs
+# publishes it verbatim, and the docsite renders it inside a raw HTML block that
+# a blank line would terminate.
+variable "hardened_images" {
+  description = <<-EOT
+    Run a hardened-image vendor's builds in place of the upstream images. Null keeps the upstream
+    images.
+
+    | `vendor` | Images | `organization` |
+    |---|---|---|
+    | `chainguard` | `cgr.dev/ORGANIZATION/IMAGE` | Your Chainguard organization |
+    | `docker-hardened-images` | `docker.io/ORGANIZATION/dhi-IMAGE` | The Docker Hub organization you mirror Docker Hardened Images into |
+
+    Both registries need credentials, so set `image_pull_secrets` too.
+
+    Each vendor is one of the chart's `profiles/registry/` overlays, and the overlay's comments
+    list what to check before you roll it out. Alloy stays on the Materialize build, because the
+    pipelines need its custom components. A hardened image runs as the user its vendor chose,
+    which can differ from the user a subchart's `securityContext` names.
+
+    Tags don't always carry over from the upstream image. The Chainguard overlay names a release
+    line for each image, such as `v0.42`, because Chainguard keeps only the newest patch of a
+    line. Those tags float to each new patch. The Docker Hardened Images overlay keeps the chart's
+    tags and restates the ones it can. To set a tag yourself, use `additional_values`.
+  EOT
+  type = object({
+    vendor       = string
+    organization = string
+  })
+  default = null
+
+  validation {
+    condition     = var.hardened_images == null || contains(["chainguard", "docker-hardened-images"], try(var.hardened_images.vendor, ""))
+    error_message = "hardened_images.vendor must be one of: chainguard, docker-hardened-images."
+  }
+
+  validation {
+    condition     = var.hardened_images == null || can(regex("^[A-Za-z0-9][A-Za-z0-9._/-]*$", try(var.hardened_images.organization, "")))
+    error_message = "hardened_images.organization must be the organization's name as it appears in an image reference."
+  }
+}
+
+variable "image_pull_secrets" {
+  description = <<-EOT
+    Names of `kubernetes.io/dockerconfigjson` Secrets to put on every pod the chart renders, for a
+    registry that needs credentials.
+
+    The module doesn't create the Secrets. Each one has to exist in every namespace the stack runs
+    in before the apply: `namespace`, plus each namespace the chart's `split-namespace` profile
+    adds.
+
+    This is the chart's `profiles/registry/pull-secret.values.yaml`. No single Helm global reaches
+    every subchart, so the module sets each key that one of them reads. The `Grafana` resource
+    that `connections.grafana.mode: operator` renders isn't covered: put `imagePullSecrets` in the
+    pod template of its `connections.grafana.operator.spec`.
+  EOT
+  type        = list(string)
+  default     = []
+  nullable    = false
+
+  validation {
+    condition     = alltrue([for name in var.image_pull_secrets : can(regex("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$", name))])
+    error_message = "image_pull_secrets entries must be Secret names: lowercase letters, digits, hyphens, and dots."
+  }
+}
+
+# ==============================================================================
 # Escape hatch
 # ==============================================================================
 
