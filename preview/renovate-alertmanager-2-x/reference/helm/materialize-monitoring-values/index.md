@@ -44,7 +44,7 @@ You may consider Garage or RustFS or MinIO for manually provisioned object stora
 | [oci://ghcr.io/grafana-community/helm-charts](https://github.com/grafana-community/helm-charts) | loki | 21.5.0 |
 | [oci://ghcr.io/grafana/helm-charts](https://github.com/grafana/helm-charts) | grafana-operator | 5.26.0 |
 | [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | alertmanager | 2.5.2 |
-| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | kube-state-metrics | 9.0.1 |
+| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | kube-state-metrics | 9.1.0 |
 | [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | prometheus-node-exporter(node-exporter) | 5.2.0 |
 | [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | prometheus-postgres-exporter(postgres-exporter) | 8.2.5 |
 | [oci://ghcr.io/thanos-community/helm-charts](https://github.com/thanos-community/helm-charts) | thanos | 0.49.0 |
@@ -5222,7 +5222,7 @@ equal to the request turns that into CFS throttling on the busiest nodes.
       <td class="helm-value-default"><pre>
 {}</pre>
 </td>
-      <td class="helm-value-desc">Extra annotations to apply to the alloy agent pod. If you are using pulumi, be sure to add `config.kubernetes.io/depends-on: job/mzmon-validate-agent`
+      <td class="helm-value-desc">Extra annotations to apply to the alloy agent pod. If you are using pulumi, be sure to add `config.kubernetes.io/depends-on: batch/namespaces/monitoring/Job/mzmon-validate-agent`
 </td>
     </tr>
     <tr>
@@ -5601,7 +5601,7 @@ memory limiter's thresholds follow it (see `extraEnv`).
       <td class="helm-value-default"><pre>
 {}</pre>
 </td>
-      <td class="helm-value-desc">Extra annotations to apply to the alloy gateway pod. If you are using pulumi, be sure to add `config.kubernetes.io/depends-on: job/mzmon-validate-gateway`
+      <td class="helm-value-desc">Extra annotations to apply to the alloy gateway pod. If you are using pulumi, be sure to add `config.kubernetes.io/depends-on: batch/namespaces/monitoring/Job/mzmon-validate-gateway`
 </td>
     </tr>
     <tr>
@@ -8601,8 +8601,9 @@ Renovate can bump the server on its own cadence instead of only when a new
 chart release happens to carry one.
 
 A hardened rebuild is a drop-in swap: point `registry`/`repository` at it and
-keep the tag. Two published options track upstream Grafana versions and keep
-its entrypoint and layout, so a values change is the whole change:
+check the tag, which a vendor doesn't always spell or keep as upstream does.
+Two published options track upstream Grafana versions and keep its layout,
+so a values change is the whole change:
 
   * Chainguard Images — https://images.chainguard.dev/directory/image/grafana/overview
   * Docker Hardened Images — https://docs.docker.com/dhi/ (subscription;
@@ -8611,9 +8612,9 @@ its entrypoint and layout, so a values change is the whole change:
 `profiles/registry/` does this for the whole stack rather than for Grafana
 alone, and carries the pull-secret wiring that goes with it.
 
-Both ship no shell and no package manager, which is the point — and which
-also means `plugins` cannot work, since that installs at container start.
-Bake plugins into the image instead. See the note on `plugins` below.
+Neither ships a package manager, and the Docker Hardened Images runtime
+image ships no shell either. `plugins` depends on neither: the Grafana
+server installs that list itself. See the note on `plugins` below.
 
 Bitnami also publishes a hardened Grafana, but its images are built for
 Bitnami's own charts — Bitnami entrypoints, `/opt/bitnami` paths, UID 1001 —
@@ -8988,10 +8989,14 @@ egress to `grafana.com` on 443 and adds that download to every start and
 every restart — a startup dependency on a third-party service.
 
 For anything load-bearing, bake plugins into the image instead and point
-`image` at it. That is also the only option on a hardened base image, which
-ships no shell for `grafana cli` to run in. Pin an exact plugin version
-either way (`name@version`); an unpinned plugin silently changes underneath
-a pinned Grafana.
+`image` at it. Pin an exact plugin version either way (`name@version`); an
+unpinned plugin silently changes underneath a pinned Grafana.
+
+The subchart passes this list to the Grafana server as
+`GF_PLUGINS_PREINSTALL_SYNC`, and the server downloads and installs the
+plugins before it starts serving. Nothing runs in a shell or through
+`grafana cli`, so a hardened image without them installs plugins the same
+way.
 </td>
     </tr>
     <tr>
