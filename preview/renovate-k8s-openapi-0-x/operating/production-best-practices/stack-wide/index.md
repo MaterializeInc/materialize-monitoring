@@ -116,6 +116,10 @@ If your mirroring happens in containerd or via an `ImageDigestMirrorSet`, none o
 the upstream registry and the redirect is invisible to Helm.
 See [Getting Started > Helm](../../../getting-started/helm/#registry-profiles) for the composition order.
 
+The Terraform module takes the same overlays as inputs: `image_registries` for the mirror, `hardened_images` for a vendor, and `image_pull_secrets` for the credential.
+It fills in each overlay's placeholders, so you edit no file.
+For more information, see the [Terraform variable reference](../../../reference/terraform/materialize-monitoring-variables/).
+
 ### No single global reaches every subchart {#pull-secret-globals}
 
 This is the part that looks solved and is not.
@@ -125,11 +129,12 @@ Helm propagates `global` into every subchart, but each subchart decides for itse
 |---|---|
 | `global.image.pullSecrets` | `alloy-agent`, `alloy-gateway` |
 | `global.imagePullSecrets` | `thanos`, `grafana`, `kube-state-metrics`, `node-exporter` |
-| *neither — needs its own key* | `loki`, `grafana-operator`, `alertmanager`, `metrics-server` |
+| *neither — needs its own key* | `loki`, `grafana-operator`, `alertmanager`, `metrics-server`, `postgres-exporter` |
 
 Setting only `global.imagePullSecrets` therefore leaves Loki — the largest pod count in the release — pulling anonymously.
 It does not fail the render or the install: it surfaces as `ImagePullBackOff` on the ingesters some minutes after `helm install` reports success.
 The `pull-secret` profile sets all three groups, which is the whole reason it exists as a file rather than as two `--set` flags.
+The postgres-exporter's key, `postgres-exporter.image.pullSecrets`, takes bare Secret names where every other key takes `{name: ...}` maps.
 
 The matching trap on the registry side is `global.imageRegistry`.
 Loki's image helper coalesces it **ahead of** every per-component `image.registry`, so setting it to reach one mirror
@@ -144,8 +149,11 @@ Hardened images keep the upstream binary and drop everything around it, which is
   Grafana's chart writes `runAsUser: 472` and Loki's `10001`, while a hardened rebuild runs as whatever the vendor chose.
   A mismatch renders and schedules cleanly, then crash-loops on a volume the container cannot write.
   Check the image's UID and align the relevant `securityContext` before pointing one at a cluster that holds data.
-- **No package manager means no start-time plugin installation.**
-  See [Grafana plugins](../grafana/#plugins).
+- **A patch tag may not exist.**
+  Chainguard keeps only the newest patch of each release line it supports, so the patch the chart pins stops resolving once the next one ships.
+  The `chainguard` profile names the release line instead, such as `v0.42` for `v0.42.5`.
+  Those tags float: a restarted pod can pull a newer patch than its neighbors run.
+  To hold a patch, set an exact `tag` that you have confirmed is in your organization.
 - **A vendor outside the two profiled here may not be a retag at all.**
   Both shipped profiles keep the upstream entrypoint, arguments, and layout, which is what makes them a values change.
   A vendor that rebuilds around its own charts is a port, and the render can fail before you get as far as the UID — a

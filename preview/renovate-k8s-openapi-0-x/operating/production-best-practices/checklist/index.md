@@ -266,9 +266,6 @@ Skip one of these and part of the stack stops working without an error, so nothi
 - [ ] `[operator]` [Grafana](../grafana/): **Set `grafana.ini.server.root_url`** to the URL users actually reach.
   Share links, alert notification links, and OAuth redirect URIs are all built from it, and all three break silently when it disagrees with the host.
   A render-time check covers it.
-- [ ] `[operator]` [Grafana](../grafana/#plugins): **A hardened Grafana can't install plugins at start**, so
-  `grafana.plugins` silently gets you a Grafana without them.
-  Bake them into a derived image instead.
 - [ ] `[operator]` [Grafana](../grafana/): Alert on Grafana being down.
   It isn't a data-loss incident, but it's the interface every other alert is investigated through.
 - [ ] `[operator]` [Alertmanager](../../../alerting/channels/): **Configure at least one receiver.**
@@ -459,9 +456,11 @@ These failures are loud, but they can read like chart bugs.
 - [ ] `[consumer]` [Images](../stack-wide/#pull-secret-globals): **Create the pull Secret in every namespace the stack renders into.**
   Helm doesn't create it, and a Secret is namespaced, so a split-namespace install needs one copy per namespace, not one for the release.
 - [ ] `[operator]` [Images](../stack-wide/#images-and-registries): **Verify the vendor's tag strings before install.**
-  Hardened-image vendors track upstream versions without always spelling them identically: a leading `v` is commonly
-  dropped, and a DHI mirror carries only the tags you chose to mirror.
-  The profiles inherit the chart's tags rather than restating them, so add an explicit `tag` for any image whose string differs.
+  Hardened-image vendors track upstream versions without always spelling them identically.
+  DHI drops the leading `v`, and a DHI mirror carries only the tags you chose to mirror.
+  Chainguard publishes both spellings, but keeps only the newest patch of each release line it supports.
+  The `docker-hardened-images` profile inherits the chart's tags wherever it can, so add an explicit `tag` for any image whose string differs.
+  The `chainguard` profile names a release line for each image, such as `v0.42`, so confirm Chainguard still publishes each line.
 - [ ] `[operator]` [Images](../stack-wide/#images-and-registries): **Alloy is a rebuild, not a retag.**
   The chart runs a Materialize build of Alloy carrying the custom components the pipelines are written against, and a
   stock vendor Alloy fails config validation at startup.
@@ -529,7 +528,7 @@ These failures are loud, but they can read like chart bugs.
   so a bad config fails the release rather than a running pod.
 - [x] `[chart]` [Images](../stack-wide/#images-and-registries): `profiles/registry/` ships the `mirror` overlay, the two
   hardened-vendor overlays, and the `pull-secret` overlay, with unit tests asserting the pull secret reaches each of the
-  four subcharts that read no global.
+  subcharts that read no global.
 - [x] `[chart]` [Images](../stack-wide/#image-pull-secret-gaps): The `pre-delete` cleanup hook and both pre-install
   validator Jobs carry `imagePullSecrets`, merged from both global spellings and deduplicated by name.
 - [x] `[chart]` [Scheduling](../../../getting-started/helm/#scheduling-profile): The `scheduling` profile carries the
