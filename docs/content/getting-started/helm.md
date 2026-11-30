@@ -333,7 +333,7 @@ Four anchors at the top carry those; if your mirror is flat and path-preserving 
 Four images spell their registry inside `image.repository` rather than taking a separate `registry` key, so anchors cannot reach them and they are written out in full — they are marked `HAND-EDIT` at the line, and missing one is the likely way to get this half-applied.
 
 The pull-secret overlay is a separate file because the subcharts do not agree on which global to read.
-Alloy reads `global.image.pullSecrets`; Thanos, Grafana, kube-state-metrics and node-exporter read `global.imagePullSecrets`; and Loki, grafana-operator, Alertmanager and metrics-server read neither and need their own key.
+Alloy reads `global.image.pullSecrets`; Thanos, Grafana, kube-state-metrics and node-exporter read `global.imagePullSecrets`; and Loki, grafana-operator, Alertmanager, metrics-server, and the postgres-exporter read neither and need their own key.
 Setting only `global.imagePullSecrets` leaves Loki — the largest pod count in the release — pulling anonymously, which surfaces as `ImagePullBackOff` on the ingesters long after `helm install` reports success.
 
 > [!WARNING]
@@ -351,8 +351,6 @@ Confirm the cleanup hook's image is pullable before you rely on it: it runs at `
 >   Hardened images run as their own non-root UID, which is generally not the UID the upstream chart writes into `securityContext` — Grafana's chart assumes 472, Loki's assumes 10001.
 >   A mismatch renders and schedules cleanly and then crash-loops on a volume the container cannot write.
 >   Check the UID before pointing one of these at a cluster that holds data.
->
->   These images also ship no package manager, so `grafana.plugins` — which installs at container start — silently gets you a Grafana without those plugins. Bake them into a derived image instead.
 
 #### Why there is no Bitnami profile {#no-bitnami-profile}
 

@@ -26,6 +26,7 @@ pub mod cluster_name;
 pub mod destinations;
 pub mod gateway_credentials;
 pub mod grafana;
+pub mod images;
 pub mod internal_tls;
 pub mod kube_state_metrics;
 pub mod node_exporter;

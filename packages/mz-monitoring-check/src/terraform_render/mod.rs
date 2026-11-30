@@ -350,6 +350,38 @@ const CHECKS: &[Check] = &[
         applies: checks::postgres_exporter::enabled,
         run: checks::postgres_exporter::passwords_stay_in_the_secret,
     },
+    // Gated on the declared inputs. The composed documents are the module's
+    // output, and a module that stopped composing them would switch these off.
+    Check {
+        name: "images::no_placeholder_survives",
+        applies: checks::images::declared,
+        run: checks::images::no_placeholder_survives,
+    },
+    Check {
+        name: "images::registries_are_mapped",
+        applies: |ctx| ctx.declares("image_registries"),
+        run: checks::images::registries_are_mapped,
+    },
+    Check {
+        name: "images::hardened_vendor_is_selected",
+        applies: |ctx| ctx.declares("hardened_images"),
+        run: checks::images::hardened_vendor_is_selected,
+    },
+    Check {
+        name: "images::chainguard_tags_are_release_lines",
+        applies: checks::images::chainguard,
+        run: checks::images::chainguard_tags_are_release_lines,
+    },
+    Check {
+        name: "images::chainguard_tags_follow_the_chart",
+        applies: checks::images::chainguard,
+        run: checks::images::chainguard_tags_follow_the_chart,
+    },
+    Check {
+        name: "images::pull_secrets_reach_every_pod",
+        applies: |ctx| ctx.declares("image_pull_secrets"),
+        run: checks::images::pull_secrets_reach_every_pod,
+    },
     Check {
         name: "trust_bundle::config_map_holds_the_pem",
         applies: checks::trust_bundle::enabled,

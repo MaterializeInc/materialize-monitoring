@@ -115,6 +115,42 @@ Alertmanager re-reads a credential file on every send, so rotating one needs no 
 The Secret is created in `alertmanager_namespace`, which defaults to `namespace`.
 Under the chart's `split-namespace` profile Alertmanager runs in `alertmanager`, and the input has to say so; the module cannot see where `additional_values` moved it.
 
+## Images
+
+The following inputs set where the images come from, which build they are, and the credential to pull them with.
+Each one fills in the placeholders of an overlay under the chart's `profiles/registry/` directory.
+
+| Input | Overlay | Sets |
+|---|---|---|
+| `image_registries` | `mirror` | Where to pull each registry's images from, keyed by the registry the chart names: `docker.io`, `quay.io`, `ghcr.io`, or `registry.k8s.io` |
+| `hardened_images` | `chainguard` or `docker-hardened-images` | A hardened-image vendor's builds, under your organization at that vendor |
+| `image_pull_secrets` | `pull-secret` | The Secrets every pod pulls with |
+
+The module reads the overlays from the chart directory, as it reads the sizing profiles.
+The list of image keys therefore stays in the chart, next to the subchart versions it's coupled to.
+
+The inputs compose.
+With `hardened_images` set, `image_registries` still applies to the images the vendor leaves upstream, such as Alloy.
+It also applies to the vendor's own registry, `cgr.dev` or `docker.io`, for a pull-through cache in front of it.
+
+```hcl
+hardened_images = {
+  vendor       = "chainguard"
+  organization = "example-org"
+}
+image_registries = {
+  "ghcr.io" = "registry.example.com/ghcr"
+}
+image_pull_secrets = ["registry-credentials"]
+```
+
+The module doesn't create the pull Secrets.
+Create each one in every namespace the stack runs in before you apply.
+
+A hardened image isn't always a drop-in replacement.
+The overlay for each vendor lists what to check first: the tags the vendor spells differently, the user each image runs as, and Grafana plugins.
+Set what the overlay leaves to you through `additional_values`.
+
 ## Known gaps
 
 - **Two ports cannot require client certificates.** `internal_tls = "authenticate"` leaves Loki's HTTP port and Alertmanager's API port at verify-if-given, because the kubelet probes both and cannot present a certificate.
@@ -223,6 +259,9 @@ The check has earned its place four times over: a missing Loki NetworkPolicy sel
 | <a name="input_grafana_database_ssl_mode"></a> [grafana\_database\_ssl\_mode](#input\_grafana\_database\_ssl\_mode) | libpq SSL mode for the Grafana database connection.<br/><br/>`require` encrypts but does not authenticate the server. `verify-full` also authenticates it<br/>and is the better choice — but it needs a CA bundle on disk, which this module does not mount:<br/>supply `grafana.ini.database.ca_cert_path` and the matching `grafana.extraSecretMounts` through<br/>`additional_values` when you use it. | `string` | `"require"` | no |
 | <a name="input_grafana_database_user"></a> [grafana\_database\_user](#input\_grafana\_database\_user) | Database user Grafana connects as. Must own `grafana_database_name`, because Grafana runs schema migrations at startup. | `string` | `"grafana"` | no |
 | <a name="input_grafana_external_dns_names"></a> [grafana\_external\_dns\_names](#input\_grafana\_external\_dns\_names) | Public DNS names to put on a browser-facing certificate for Grafana, issued<br/>from `var.issuer_ref`.<br/><br/>Only needed behind an **L4** load balancer, which passes TCP through and<br/>leaves TLS to terminate at the pod, so the material has to exist in the<br/>cluster. An L7 load balancer terminating with a cloud-managed certificate<br/>(ACM, Google Certificate Manager, Azure Key Vault) attaches it by ARN or<br/>resource ID and the key never enters the cluster — for that shape leave this<br/>empty and pass the annotation through `grafana.service.annotations` in<br/>`additional_values`.<br/><br/>With the certificate issued, Grafana serves HTTPS from it, as the chart's<br/>`grafana-https` profile sets up. The module mounts the Secret, sets<br/>`grafana.ini.server.protocol` to `https`, `root_url` to the first name, and<br/>`cookie_secure`, and moves the Service to port 443. The probes and the<br/>ServiceMonitor switch to HTTPS, and the scrape verifies the certificate<br/>against the first name and the system's public roots. grafana-operator<br/>dials the in-cluster Service without verifying, because the certificate<br/>doesn't name it. For a private `var.issuer_ref`, set<br/>`grafana.serviceMonitor.tlsConfig.ca` to its CA in `additional_values`.<br/><br/>Setting this with no `var.issuer_ref` issues nothing, and the render says so. | `list(string)` | `[]` | no |
+| <a name="input_hardened_images"></a> [hardened\_images](#input\_hardened\_images) | Run a hardened-image vendor's builds in place of the upstream images. Null keeps the upstream<br/>images.<br/><br/>\| `vendor` \| Images \| `organization` \|<br/>\|---\|---\|---\|<br/>\| `chainguard` \| `cgr.dev/ORGANIZATION/IMAGE` \| Your Chainguard organization \|<br/>\| `docker-hardened-images` \| `docker.io/ORGANIZATION/dhi-IMAGE` \| The Docker Hub organization you mirror Docker Hardened Images into \|<br/><br/>Both registries need credentials, so set `image_pull_secrets` too.<br/><br/>Each vendor is one of the chart's `profiles/registry/` overlays, and the overlay's comments<br/>list what to check before you roll it out. Alloy stays on the Materialize build, because the<br/>pipelines need its custom components. A hardened image runs as the user its vendor chose,<br/>which can differ from the user a subchart's `securityContext` names.<br/><br/>Tags don't always carry over from the upstream image. The Chainguard overlay names a release<br/>line for each image, such as `v0.42`, because Chainguard keeps only the newest patch of a<br/>line. Those tags float to each new patch. The Docker Hardened Images overlay keeps the chart's<br/>tags and restates the ones it can. To set a tag yourself, use `additional_values`. | <pre>object({<br/>    vendor       = string<br/>    organization = string<br/>  })</pre> | `null` | no |
+| <a name="input_image_pull_secrets"></a> [image\_pull\_secrets](#input\_image\_pull\_secrets) | Names of `kubernetes.io/dockerconfigjson` Secrets to put on every pod the chart renders, for a<br/>registry that needs credentials.<br/><br/>The module doesn't create the Secrets. Each one has to exist in every namespace the stack runs<br/>in before the apply: `namespace`, plus each namespace the chart's `split-namespace` profile<br/>adds.<br/><br/>This is the chart's `profiles/registry/pull-secret.values.yaml`. No single Helm global reaches<br/>every subchart, so the module sets each key that one of them reads. The `Grafana` resource<br/>that `connections.grafana.mode: operator` renders isn't covered: put `imagePullSecrets` in the<br/>pod template of its `connections.grafana.operator.spec`. | `list(string)` | `[]` | no |
+| <a name="input_image_registries"></a> [image\_registries](#input\_image\_registries) | Where to pull images from, keyed by the registry the chart names for them. Each value replaces<br/>its key at the front of every image reference, so it's a registry host with an optional path,<br/>such as `registry.example.com/dockerhub`. A registry you leave out keeps its images where they<br/>are.<br/><br/>The chart's default images come from `docker.io`, `quay.io`, `ghcr.io`, and `registry.k8s.io`.<br/>The repository path and the tag carry over unchanged, so the target has to serve the same<br/>paths: a pull-through cache or a mirror with one project per upstream registry. For a mirror<br/>that serves every upstream under one path, give all of them the same value.<br/><br/>With `hardened_images` set, the mapping also applies to the registry that vendor's images come<br/>from: `cgr.dev` for Chainguard, `docker.io` for Docker Hardened Images.<br/><br/>This is the chart's `profiles/registry/mirror.values.yaml`. If your nodes already redirect<br/>pulls, through containerd's `hosts.toml` or an OpenShift `ImageDigestMirrorSet`, leave this<br/>empty, because a rewritten reference bypasses that redirect. | `map(string)` | `{}` | no |
 | <a name="input_install_metrics_server"></a> [install\_metrics\_server](#input\_install\_metrics\_server) | Install metrics-server as part of this stack.<br/><br/>Leave false when the Materialize operator module installs it (the default topology), and set<br/>it true when that module has `install_metrics_server = false` — otherwise nothing provides the<br/>metrics API and the Materialize Console silently loses cluster metrics. | `bool` | `false` | no |
 | <a name="input_install_node_exporter"></a> [install\_node\_exporter](#input\_install\_node\_exporter) | Install node-exporter as part of this stack.<br/><br/>On by default: node-level metrics are part of the stack's baseline, and nothing else in it<br/>collects them. Set false when the cluster already runs its own node-exporter DaemonSet — a<br/>second one wastes a per-node slot and produces the same series twice under two `job` labels,<br/>which double-counts in any `sum()` over them.<br/><br/>This writes the chart's `node-exporter.enabled` circuit breaker rather than a tag. Tags are<br/>OR'd, so `tags.node-exporter = false` would not turn it off while `tags.default` is true. | `bool` | `true` | no |
 | <a name="input_install_timeout"></a> [install\_timeout](#input\_install\_timeout) | Timeout for each Helm release, in seconds. Well above Helm's 300s default: a first install brings up Loki, Thanos, Grafana, and both Alloy roles together. | `number` | `900` | no |

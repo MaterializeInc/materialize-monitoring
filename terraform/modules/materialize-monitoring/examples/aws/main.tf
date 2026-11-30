@@ -208,4 +208,15 @@ module "monitoring" {
       effect   = "NoSchedule"
     },
   ]
+
+  # A private mirror with one project per upstream registry, and the credential
+  # to pull from it. Set so the render check can assert that no image stays on a
+  # mapped registry and that every pod carries the pull secret.
+  image_registries = {
+    "docker.io"       = "registry.example.com/dockerhub"
+    "quay.io"         = "registry.example.com/quay"
+    "ghcr.io"         = "registry.example.com/ghcr"
+    "registry.k8s.io" = "registry.example.com/registry-k8s-io"
+  }
+  image_pull_secrets = ["example-registry-credentials"]
 }
