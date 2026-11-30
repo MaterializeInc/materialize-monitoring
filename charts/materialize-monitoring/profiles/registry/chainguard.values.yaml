@@ -36,9 +36,12 @@
 #     neighbors run. To hold a patch, set the image's `digest` or `sha` key
 #     where its subchart has one, or set `tag` to an exact version you have
 #     confirmed is in your organization.
-#   * **Renovate does not track them.** When the chart's pin moves to a new
-#     release line, the tag here moves by hand in the same change.
-#     `make terraform-render` fails until it does.
+#   * **Renovate tracks them through the upstream image.** Chainguard's
+#     registry lists tags only for the repositories an organization is
+#     entitled to, so the `# renovate:` comment above each tag names the image
+#     the chart pins, and the tag moves in the pull request that moves the
+#     chart's pin to a new release line. `make terraform-render` fails when
+#     the two fall out of step. Keep each comment on the line above its `tag`.
 #   * **A release line resolves only while Chainguard supports it.** For most
 #     images that is the newest line alone. List what is maintained, which
 #     needs no pull access:
@@ -95,11 +98,13 @@ loki:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/loki"
+      # renovate: datasource=docker packageName=docker.io/grafana/loki
       tag: "3.7"
   lokiCanary:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/loki-canary"
+      # renovate: datasource=docker packageName=docker.io/grafana/loki-canary
       tag: "3.7"
   # Loki 18.11.0 gave these two a `registry` key of their own and renamed the
   # memcached repository to `library/memcached`. Before that the host had to ride
@@ -112,11 +117,13 @@ loki:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/memcached"
+      # renovate: datasource=docker packageName=docker.io/library/memcached
       tag: "1.6"
   memcachedExporter:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/memcached-exporter"
+      # renovate: datasource=docker packageName=docker.io/prom/memcached-exporter
       tag: "v0.18"
   # Chainguard publishes no `nginx-unprivileged` variant because its `nginx`
   # already runs non-root.
@@ -124,22 +131,27 @@ loki:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/nginx"
+      # renovate: datasource=docker packageName=docker.io/nginx/nginx-unprivileged
       tag: "1.31"
     # The access-log exporter sidecar.
     metrics:
       image:
         registry: "cgr.dev"
         repository: "<ORG>/access-log-exporter"
+        # renovate: datasource=docker packageName=ghcr.io/jkroepke/access-log-exporter
         tag: "1.0"
   sidecar:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/k8s-sidecar"
+      # renovate: datasource=docker packageName=docker.io/kiwigrid/k8s-sidecar
       tag: "2.14"
   # Inert unless a component turns on `statefulSetRecreateJob.enabled`.
   #
   # The subchart's default tag is the API server's full version string, which
   # Chainguard does not publish. Set this to your cluster's minor version.
+  #
+  # Moved by hand, with the uninstall hook's tag at the end of this file.
   defaults:
     statefulSetRecreateJob:
       image:
@@ -156,6 +168,7 @@ thanos:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/thanos"
+      # renovate: datasource=docker packageName=quay.io/thanos/thanos
       tag: "v0.42"
 
 # --- Grafana -----------------------------------------------------------------
@@ -163,20 +176,24 @@ grafana:
   image:
     registry: "cgr.dev"
     repository: "<ORG>/grafana"
+    # renovate: datasource=docker packageName=docker.io/grafana/grafana
     tag: "13.3"
   sidecar:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/k8s-sidecar"
+      # renovate: datasource=docker packageName=docker.io/kiwigrid/k8s-sidecar
       tag: "2.14"
   initChownData:
     image:
       registry: "cgr.dev"
       repository: "<ORG>/busybox"
+      # renovate: datasource=docker packageName=docker.io/library/busybox
       tag: "1.38"
   downloadDashboardsImage:
     registry: "cgr.dev"
     repository: "<ORG>/curl"
+    # renovate: datasource=docker packageName=docker.io/curlimages/curl
     tag: "8.23"
   # Inert unless `grafana.imageRenderer.enabled` is turned on. The subchart
   # pins no version for it, so it stays on `latest`.
@@ -189,6 +206,7 @@ grafana-operator:
   image:
     registry: "cgr.dev"
     repository: "<ORG>/grafana-operator"
+    # renovate: datasource=docker packageName=ghcr.io/grafana/grafana-operator
     tag: "v5.26"
 
 # --- Alertmanager ------------------------------------------------------------
@@ -197,10 +215,12 @@ grafana-operator:
 alertmanager:
   image:
     repository: "cgr.dev/<ORG>/prometheus-alertmanager"
+    # renovate: datasource=docker packageName=quay.io/prometheus/alertmanager
     tag: "v0.35"
   configmapReload:
     image:
       repository: "cgr.dev/<ORG>/prometheus-config-reloader"
+      # renovate: datasource=docker packageName=quay.io/prometheus-operator/prometheus-config-reloader
       tag: "v0.95"
 
 # --- Cluster metrics ---------------------------------------------------------
@@ -208,6 +228,7 @@ kube-state-metrics:
   image:
     registry: "cgr.dev"
     repository: "<ORG>/kube-state-metrics"
+    # renovate: datasource=docker packageName=registry.k8s.io/kube-state-metrics/kube-state-metrics
     tag: "v2.20"
 
 # Chainguard no longer maintains the `v1.12` line the chart pins, so this names
@@ -217,6 +238,7 @@ node-exporter:
   image:
     registry: "cgr.dev"
     repository: "<ORG>/prometheus-node-exporter"
+    # renovate: datasource=docker packageName=quay.io/prometheus/node-exporter
     tag: "v1.13"
     # `distroless: true` appends `-distroless` to the tag, which is a naming
     # convention of the upstream quay.io repository and does not exist here.
@@ -228,6 +250,7 @@ node-exporter:
 metrics-server:
   image:
     repository: "cgr.dev/<ORG>/metrics-server"
+    # renovate: datasource=docker packageName=registry.k8s.io/metrics-server/metrics-server
     tag: "v0.9"
 
 # --- PostgreSQL exporter -----------------------------------------------------
@@ -240,6 +263,7 @@ postgres-exporter:
   image:
     registry: "cgr.dev"
     repository: "<ORG>/prometheus-postgres-exporter"
+    # renovate: datasource=docker packageName=quay.io/prometheuscommunity/postgres-exporter
     tag: "v0.21"
 
 # --- The uninstall hook ------------------------------------------------------
@@ -251,6 +275,10 @@ postgres-exporter:
 #
 # Keep the tag within one minor of your API server, per Kubernetes' version-skew
 # policy — the same rule that governs the upstream default.
+#
+# This tag carries no Renovate annotation. A Kubernetes minor version is chosen
+# for the clusters the chart supports, so it moves by hand with the chart's own
+# `cleanup.grafanaOperator.image.tag`.
 cleanup:
   grafanaOperator:
     image:

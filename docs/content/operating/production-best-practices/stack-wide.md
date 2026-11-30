@@ -156,7 +156,7 @@ Hardened images keep the upstream binary and drop everything around it, which is
 - **A patch tag may not exist.**
   Chainguard keeps only the newest patch of each release line it supports, so the patch the chart pins stops resolving once the next one ships.
   The `chainguard` profile names the release line instead, such as `v0.42` for `v0.42.5`.
-  Those tags float: a restarted pod can pull a newer patch than its neighbors run, and Renovate doesn't track them.
+  Those tags float: a restarted pod can pull a newer patch than its neighbors run.
   To hold a patch, set an exact `tag` that you have confirmed is in your organization.
 - **A vendor outside the two profiled here may not be a retag at all.**
   Both shipped profiles keep the upstream entrypoint, arguments, and layout, which is what makes them a values change.

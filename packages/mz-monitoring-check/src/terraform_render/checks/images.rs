@@ -21,9 +21,10 @@
 //! So the assertions read the rendered pods rather than the composed values.
 //!
 //! The Chainguard overlay adds a fourth. It names a release line for each image
-//! where the chart pins a patch, and nothing moves that line when the chart's
-//! pin moves to the next one. The install then runs the release the chart left,
-//! until Chainguard stops publishing it.
+//! where the chart pins a patch. Renovate moves that line with the chart's pin,
+//! through an annotation that drops out without an error once it stops
+//! matching. The install then runs the release the chart left, until Chainguard
+//! stops publishing it.
 
 use std::collections::BTreeSet;
 

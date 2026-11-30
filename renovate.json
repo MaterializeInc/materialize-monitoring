@@ -70,6 +70,13 @@
       "pinDigests": false
     },
     {
+      "description": "The release-line tags in the Chainguard registry profile, such as `v0.42`, each looked up through the upstream image. `semver-coerced` reads a two-part tag as `X.Y.0`. Without it a versioning rule aimed at the upstream image applies, and the one Renovate ships for Grafana rejects `13.3` as an invalid value, which drops the tag without an error. No digest is pinned: one from the upstream registry would name a different image, and the profile's regex manager captures none to write.",
+      "matchFileNames": ["charts/materialize-monitoring/profiles/registry/chainguard.values.yaml"],
+      "matchDatasources": ["docker"],
+      "versioning": "semver-coerced",
+      "pinDigests": false
+    },
+    {
       "description": "Make `oci://` subcharts visible to Renovate. helmv3 extracts them with the `docker` datasource, and docker versioning cannot parse a semver range, so every OCI dependency was silently dropped as `unsupported/unversioned value ^x.y.z (versioning=docker)` while the https:// charts (helm datasource) updated normally. `helm` versioning understands the ranges. Charts sourced over https:// are unaffected — this rule only matches the docker datasource.",
       "matchManagers": ["helmv3"],
       "matchDatasources": ["docker"],
@@ -204,6 +211,16 @@
       "extractVersion": "^v(?<version>.+)$"
     },
     {
+      "description": "Move a Chainguard release line in the pull request that moves the chart's pin onto that line. The profile's manager names each tag's dependency as helm-values names the pin in values.yaml, so a group named for the dependency holds both. Only a major or minor update changes a release line, so patch updates keep their own pull requests. Without this the pin's pull request fails `make terraform-render`, which requires the profile's line to be no older than the pin's. This rule sits above the Loki and grafana-operator groups so that theirs still apply.",
+      "matchFileNames": [
+        "charts/materialize-monitoring/values.yaml",
+        "charts/materialize-monitoring/profiles/registry/chainguard.values.yaml"
+      ],
+      "matchDatasources": ["docker"],
+      "matchUpdateTypes": ["major", "minor"],
+      "groupName": "{{{depName}}}"
+    },
+    {
       "description": "Loki and its canary ship from one release but are pinned separately in the chart's values.yaml (`loki.loki.image`, `loki.lokiCanary.image`). Group them so the canary never trails the server it checks. The logcli that bin/check-rules.sh validates LogQL rules with comes from the same release and joins them. The Loki subchart is a different dependency (the helmv3 `loki` chart under grafana-community) and still moves on its own.",
       "groupName": "Loki",
       "matchDatasources": ["docker"],
@@ -278,6 +295,16 @@
       "datasourceTemplate": "docker",
       "depNameTemplate": "{{{registry}}}/{{{repository}}}",
       "versioningTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Update the release-line tags in the Chainguard registry profile, such as `v0.42`. Chainguard keeps only the newest patch of a release line, so the profile names the line of the chart's pin and not the pin. Chainguard's registry lists tags only for the repositories an organization is entitled to, so each annotation names the upstream image the chart pins in values.yaml, and `extractVersionTemplate` cuts every upstream version down to its line. The `v` group holds the tag's own prefix, or nothing, so a registry that publishes both `1.2.3` and `v1.2.3` cannot flip the spelling. Only a plain `X.Y.Z` upstream tag counts, so a variant such as `-alpine` never sets the line. This follows what upstream releases, and not what Chainguard publishes: `chainctl images catalog --name IMAGE --all-tags` is the check for that. An annotation that stops matching drops out of Renovate without an error. `make terraform-render` then fails once the chart's pin moves past the line. The two `kubectl` tags carry no annotation: a Kubernetes minor version is chosen by hand, as the chart's own `kubectl` pin is.",
+      "managerFilePatterns": ["/^charts/materialize-monitoring/profiles/registry/chainguard\\.values\\.yaml$/"],
+      "matchStrings": [
+        "#\\s?renovate: datasource=(?<datasource>\\S+) packageName=(?<packageName>\\S+)\\s*\\n\\s*tag:\\s*\"(?<currentValue>(?<v>v?)\\d+\\.\\d+)\""
+      ],
+      "extractVersionTemplate": "^(?<version>{{{v}}}\\d+\\.\\d+)\\.\\d+$",
+      "versioningTemplate": "semver-coerced"
     }
   ]
 }
