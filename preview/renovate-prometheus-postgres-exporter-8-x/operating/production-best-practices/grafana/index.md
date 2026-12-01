@@ -70,9 +70,9 @@ That's a startup dependency on a third-party service, and an unpinned entry lets
 Grafana, so pin every entry as `name@version` or bake plugins into a derived image.
 A validator warns on an unpinned entry.
 
-**A hardened Grafana can't install plugins at start.**
-Hardened images ship no shell and no package manager, so `grafana.plugins` silently gets you a Grafana without those plugins rather than an error.
-Bake them into a derived image instead.
+**A hardened Grafana installs plugins the same way.**
+The chart passes `grafana.plugins` to the Grafana server as `GF_PLUGINS_PREINSTALL_SYNC`, and the server downloads and installs the plugins before it starts serving.
+Nothing runs in a shell or through `grafana cli`, so an image that ships neither still installs them.
 
 **Bundled data source plugins stay at the image's versions** (`grafana.ini.plugins.preinstall_auto_update: false`).
 Grafana otherwise updates the Prometheus and Loki plugins it bundles to the newest release on grafana.com at every

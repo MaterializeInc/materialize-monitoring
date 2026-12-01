@@ -560,6 +560,73 @@ Setting this with no `var.issuer_ref` issues nothing, and the render says so.
         <td class="tf-var-default"><code>[]</code></td>
     </tr>
     <tr>
+      <td class="tf-var-name"><a name="hardened_images" href="#hardened_images">hardened_<wbr>images</a></td>
+        <td class="tf-var-type"><em>schema</em></td>
+      <td class="tf-var-desc">Run a hardened-image vendor's builds in place of the upstream images. Null keeps the upstream
+images.
+
+| `vendor` | Images | `organization` |
+|---|---|---|
+| `chainguard` | `cgr.dev/ORGANIZATION/IMAGE` | Your Chainguard organization |
+| `docker-hardened-images` | `docker.io/ORGANIZATION/dhi-IMAGE` | The Docker Hub organization you mirror Docker Hardened Images into |
+
+Both registries need credentials, so set `image_pull_secrets` too.
+
+Each vendor is one of the chart's `profiles/registry/` overlays, and the overlay's comments
+list what to check before you roll it out. Alloy stays on the Materialize build, because the
+pipelines need its custom components. A hardened image runs as the user its vendor chose,
+which can differ from the user a subchart's `securityContext` names.
+
+Tags don't always carry over from the upstream image. The Chainguard overlay names a release
+line for each image, such as `v0.42`, because Chainguard keeps only the newest patch of a
+line. Those tags float to each new patch. The Docker Hardened Images overlay keeps the chart's
+tags and restates the ones it can. To set a tag yourself, use `additional_values`.
+</td>
+        <td class="tf-var-schema"><pre><code>object({
+    vendor       = string
+    organization = string
+  })</code></pre></td>
+    </tr>
+    <tr>
+      <td class="tf-var-name"><a name="image_pull_secrets" href="#image_pull_secrets">image_<wbr>pull_<wbr>secrets</a></td>
+        <td class="tf-var-type"><code>list(string)</code></td>
+      <td class="tf-var-desc">Names of `kubernetes.io/dockerconfigjson` Secrets to put on every pod the chart renders, for a
+registry that needs credentials.
+
+The module doesn't create the Secrets. Each one has to exist in every namespace the stack runs
+in before the apply: `namespace`, plus each namespace the chart's `split-namespace` profile
+adds.
+
+This is the chart's `profiles/registry/pull-secret.values.yaml`. No single Helm global reaches
+every subchart, so the module sets each key that one of them reads. The `Grafana` resource
+that `connections.grafana.mode: operator` renders isn't covered: put `imagePullSecrets` in the
+pod template of its `connections.grafana.operator.spec`.
+</td>
+        <td class="tf-var-default"><code>[]</code></td>
+    </tr>
+    <tr>
+      <td class="tf-var-name"><a name="image_registries" href="#image_registries">image_<wbr>registries</a></td>
+        <td class="tf-var-type"><code>map(string)</code></td>
+      <td class="tf-var-desc">Where to pull images from, keyed by the registry the chart names for them. Each value replaces
+its key at the front of every image reference, so it's a registry host with an optional path,
+such as `registry.example.com/dockerhub`. A registry you leave out keeps its images where they
+are.
+
+The chart's default images come from `docker.io`, `quay.io`, `ghcr.io`, and `registry.k8s.io`.
+The repository path and the tag carry over unchanged, so the target has to serve the same
+paths: a pull-through cache or a mirror with one project per upstream registry. For a mirror
+that serves every upstream under one path, give all of them the same value.
+
+With `hardened_images` set, the mapping also applies to the registry that vendor's images come
+from: `cgr.dev` for Chainguard, `docker.io` for Docker Hardened Images.
+
+This is the chart's `profiles/registry/mirror.values.yaml`. If your nodes already redirect
+pulls, through containerd's `hosts.toml` or an OpenShift `ImageDigestMirrorSet`, leave this
+empty, because a rewritten reference bypasses that redirect.
+</td>
+        <td class="tf-var-default"><code>map[]</code></td>
+    </tr>
+    <tr>
       <td class="tf-var-name"><a name="install_metrics_server" href="#install_metrics_server">install_<wbr>metrics_<wbr>server</a></td>
         <td class="tf-var-type"><code>bool</code></td>
       <td class="tf-var-desc">Install metrics-server as part of this stack.
