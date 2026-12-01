@@ -150,6 +150,9 @@ Every scale event reshards the scrape targets.
 A pod keeps the series of the targets it gave up until its write-ahead log checkpoints, so a gateway that flaps holds both shares at once.
 Scale-up stays fast.
 
+**Drains evict one gateway at a time** (`maxUnavailable: 1`), for the same reason.
+An eviction reshards the pod's targets onto the rest, so several at once during a release's peak could push the survivors past their memory.
+
 ## Gateway memory {#gateway-memory}
 
 Size gateway memory vertically, from the series it holds.
