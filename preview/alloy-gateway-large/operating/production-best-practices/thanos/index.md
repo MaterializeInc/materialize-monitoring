@@ -468,7 +468,7 @@ the Store Gateway serves everything older.
 
 ## Scaling past large {#scaling-past-large}
 
-Above roughly 4M active series the profiles stop being a menu and become a starting point.
+Above roughly 4M active series, which these pages call XL, the profiles stop being a menu and become a starting point.
 Three things change, in the order they bite:
 
 1. **Add Receive replicas**, in multiples of the replication factor and the zone count, so streams shard evenly and no

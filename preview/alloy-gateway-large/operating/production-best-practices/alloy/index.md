@@ -75,6 +75,8 @@ The gateway scrapes and forwards every series that Thanos stores, so its cost fo
 The chart's defaults are the M size.
 The `alloy-gateway-large` profile is a delta from them, and the Terraform module applies it with `sizing = "large"`.
 There's no small profile, because two medium pods already hold an S install's series.
+The L profile is sized for a typical large install of about 2.7M series, and holds up to the ~4M of the Thanos L envelope.
+Above that is XL, which has no profile; see [Scaling past large](#gateway-scaling-past-large).
 
 The following table gives each size's starting point.
 The last row follows from the memory rule: about 200MiB plus 2.6KiB per series, kept under half of `GOMEMLIMIT`.
@@ -83,7 +85,7 @@ The last row follows from the memory rule: about 200MiB plus 2.6KiB per series, 
 |---|---|---|
 | Pod, with requests equal to limits | 500m CPU / 2Gi | 2 CPU / 8Gi |
 | `GOMEMLIMIT`, 80% of the limit | 1.6GiB | 6.4GiB |
-| Replicas | 2–8 | 3–20 |
+| Replicas | 2–8 | 3–10 |
 | CPU target | 50% | 60% |
 | Series per pod, at most | ~240k | ~1.2M |
 
@@ -95,12 +97,13 @@ Move to L sooner if either of the following happens at M:
 
 ### What the large size is based on {#gateway-load-test}
 
-The L size comes from a load test that sent synthetic Materialize metrics through the gateway into Thanos Receive:
+The L size comes from a load test that sent synthetic Materialize metrics through the gateway into Thanos Receive.
+At about 2.8M series, eight environments at the load generator's defaults, the gateways used about 4.5 CPU cores in all:
 
-- At 5.9M scraped series, ten L pods at the 60% target held the remote-write backlog under 1 second.
-- Through a release burst to 9.1M series, the autoscaler added four more, and the backlog stayed under 1 second.
-- The gateways used about 50 CPU cores per million samples a second.
-  At the L envelope's ~133k samples a second, that's about 6.7 cores, or six pods at the 60% target.
+- Eight 1-CPU, 4Gi pods ran at an HPA ceiling of 8, above their 50% CPU target, and the hottest pod's heap passed its 3.2GiB `GOMEMLIMIT`.
+- The same load on eight 2-CPU, 8Gi pods ran under 30% CPU, and the hottest heap stayed at 3.2–4.5GiB of 6.4GiB.
+- That's about 50 CPU cores per million samples a second.
+  At the 60% target, the L profile runs four pods at that load, and about six at 4M series.
 
 The install under test also scraped a few jobs from every replica instead of sharding them, so treat the CPU figure as an upper bound.
 
@@ -109,13 +112,23 @@ Clustering assigns each target to one pod, so all of a target's series land on t
 In the load test, a synthetic `environmentd` with 12,500 collections carried 124k series, and a `clusterd` about 10k.
 The autoscaler acts on average CPU, so one pod that's hot because of a large target barely moves it.
 
-Above the L envelope, treat the profile as a starting point, as for [Thanos](../thanos/#scaling-past-large).
-Raise `maxReplicas` first, and grow the pod only when its largest target needs the room.
+### Scaling past large {#gateway-scaling-past-large}
+
+Above about 4M series, sizing becomes yours to set, as it does for [Thanos](../thanos/#scaling-past-large).
+This page calls that size XL.
+A control plane that receives metrics from many installs is the usual case.
+
+Start from the L pod and raise `maxReplicas`.
+Grow the pod only when its largest target needs the room.
+The same load test ran an XL case with L-shaped pods and a ceiling of 20:
+
+- At 5.9M series, ten pods at the 60% target held the remote-write backlog under 1 second.
+- Through a release burst to 9.1M series, the autoscaler went to fourteen, and the backlog stayed under 1 second.
 
 ## Gateway autoscaling {#gateway-autoscaling}
 
 The gateway scales horizontally **on CPU only**.
-The chart's defaults run 2 to 8 replicas at a 50% target, and `alloy-gateway-large` runs 3 to 20 at 60%.
+The chart's defaults run 2 to 8 replicas at a 50% target, and `alloy-gateway-large` runs 3 to 10 at 60%.
 Memory is deliberately not an HPA metric, and it's worth understanding why before you add it back.
 
 Memory utilization doesn't say whether a gateway is short of memory, because the Go runtime lets the heap grow toward `GOMEMLIMIT` either way.
