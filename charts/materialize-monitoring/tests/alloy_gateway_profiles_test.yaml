@@ -63,7 +63,7 @@ tests:
           value: 3
       - equal:
           path: spec.maxReplicas
-          value: 20
+          value: 10
       - equal:
           path: spec.metrics
           value:

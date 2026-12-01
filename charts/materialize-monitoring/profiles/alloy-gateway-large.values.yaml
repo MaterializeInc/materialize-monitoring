@@ -6,18 +6,20 @@
 # `loki-large` and `thanos-large`.
 #
 # Envelope this profile is sized for (see Operating > Production Best Practices,
-# "Sizing the gateway"): the same as `thanos-large`,
-#   ~4M active series · ~133k samples/s at 30s
+# "Sizing the gateway"): a typical large install of ~2.7M active series
+# (~90k samples/s at 30s), up to `thanos-large`'s ~4M. Above that is XL, which
+# has no profile; see "Scaling past large" in the same doc.
 #
 # This file defines ONLY the deltas from the medium defaults: a bigger pod, a
 # higher replica floor and ceiling, and a higher CPU target. `GOMEMLIMIT` and the
 # memory limiter's thresholds are derived from the memory limit (`AUTOMEMLIMIT`
 # in the base values), so they follow the new limit without being restated.
 #
-# Measured in a load test of the gateway in front of Thanos Receive: at 5.9M
-# scraped series, ten of these pods at a 60% CPU target held the remote-write
-# backlog under a second, and fourteen held it through a 9.1M-series release
-# burst.
+# Measured in a load test of the gateway in front of Thanos Receive, at ~2.8M
+# synthetic series. The gateways used ~4.5 cores in all. Eight 1-CPU / 4Gi pods
+# sat at an HPA ceiling of 8, above their CPU target, with the hottest heap past
+# its 3.2GiB `GOMEMLIMIT`. The same load on these 2-CPU / 8Gi pods ran under 30%
+# CPU, with the hottest heap at 3.2-4.5GiB of 6.4GiB.
 
 tags:
   alloy-gateway: true
@@ -25,10 +27,9 @@ tags:
 alloy-gateway:
   alloy:
     # -- Four times the medium pod. Memory is sized from the series a pod holds:
-    # about 200MiB plus 2.6KiB per series. At the floor of three replicas, each
-    # pod holds a third of the envelope's 4M series, about 3.5GiB live, roughly
-    # half of the 6.4GiB `GOMEMLIMIT`. At that load the CPU target runs about
-    # six pods, which leaves room for the two things an average misses.
+    # about 200MiB plus 2.6KiB per series. At the floor of three replicas and
+    # ~2.7M series, each pod holds ~900k, about 2.4GiB live, under half of the
+    # 6.4GiB `GOMEMLIMIT`. The rest is for the two things an average misses.
     # Clustering assigns whole targets, so the largest target's series all land
     # on one pod. A pod also keeps the series of targets a reshard moved away
     # until its write-ahead log checkpoints.
@@ -45,12 +46,12 @@ alloy-gateway:
   controller:
     autoscaling:
       horizontal:
-        # -- Three is the floor the memory sizing above assumes. The load test
-        # needed ten pods at 5.9M series and fourteen at 9.1M, so twenty leaves
-        # room for a release burst above the envelope.
+        # -- Three is the floor the memory sizing above assumes. At ~4.5 cores
+        # the CPU target runs four pods at ~2.7M series and about six at 4M.
+        # Ten leaves room for a release, whose overlapping generations add
+        # series until the old pods go.
         minReplicas: 3
-        maxReplicas: 20
+        maxReplicas: 10
         # -- Higher than medium's 50%. A 2-core pod keeps 0.8 cores in reserve
-        # at 60%, more than a medium pod's whole request, and the load test
-        # held its backlog under a second at this target.
+        # at 60%, more than a medium pod's whole request.
         targetCPUUtilizationPercentage: 60
