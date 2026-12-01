@@ -10558,7 +10558,7 @@ as one, name it in `externalDependencies.consensus` with `flavor: postgres`.
 {
   "registry": "quay.io",
   "repository": "prometheuscommunity/postgres-exporter",
-  "tag": "v0.20.1"
+  "tag": "v0.21.1"
 }</pre>
 </td>
       <td class="helm-value-desc">Container image, pinned here rather than inherited from the subchart's `appVersion`. So Renovate bumps the exporter on its own cadence, with its own release notes.

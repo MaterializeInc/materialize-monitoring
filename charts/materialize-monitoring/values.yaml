@@ -7620,7 +7620,7 @@ postgres-exporter:
   image:
     registry: quay.io
     repository: prometheuscommunity/postgres-exporter
-    tag: v0.20.1
+    tag: v0.21.1
 
   # -- Resource envelope.
   # The exporter is idle between scrapes and holds no state. Memory is
