@@ -63,6 +63,7 @@ The chart adds rules for credentials that Materialize deployments carry and the 
 - Materialize app passwords (`mzp_…`).
 
 Identifier fields whose names say they aren't credentials, such as `token_id`, are exempt by name.
+So is the line in which the kernel names each X.509 key it loads at boot by a hash of the public key.
 The bundled defaults change with each Alloy release; the project runs a corpus of positive and negative lines through the pinned Alloy version before each one ships.
 
 The filter scans the line and nothing else, so it has the following limits:
