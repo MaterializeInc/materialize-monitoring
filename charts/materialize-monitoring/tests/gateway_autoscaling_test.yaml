@@ -105,6 +105,17 @@ tests:
           path: spec.template.spec.containers[0].resources.requests.memory
           value: 2Gi
 
+  # A drain that evicts several gateways at once reshards their targets onto
+  # the rest. `maxUnavailable` holds that to one pod at any replica count.
+  - it: should allow one gateway eviction at a time
+    template: ../charts/alloy-gateway/templates/pdb.yaml
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
+
   - it: should scale down only after an hour, one pod at a time
     template: ../charts/alloy-gateway/templates/hpa.yaml
     asserts:

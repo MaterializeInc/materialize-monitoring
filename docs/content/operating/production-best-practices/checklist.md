@@ -546,9 +546,10 @@ These failures are loud, but they can read like chart bugs.
   Thanos Receive, and Alertmanager.
   Receive's constraint sets `minDomains: 2` and `nodeTaintsPolicy: Honor`; Loki's drops the chart's default hard per-host anti-affinity.
   The Store Gateway, Query, and Query Frontend get soft spread on both axes, and the Compactor, a singleton, gets none.
-- [x] `[chart]` Disruption budgets: **PodDisruptionBudgets with `maxUnavailable: 1`** on Loki's ingesters, every Thanos
-  component, Grafana, and Alertmanager.
+- [x] `[chart]` Disruption budgets: **PodDisruptionBudgets with `maxUnavailable: 1`** on the Alloy gateway, Loki's
+  ingesters, distributors, queriers, and query-frontends, every Thanos component, Grafana, and Alertmanager.
   `maxUnavailable` scales with the replica count, and on a singleton `minAvailable: 1` would permit no eviction and hang node drains.
+  A drain during a release's peak therefore moves one pod's load at a time.
   Validators warn on `minAvailable` for a singleton, on several replicas with no budget, and on a Loki budget or rollout
   above 1, and error when the Receive budget exceeds what write quorum tolerates.
 - [x] `[chart]` [Loki](../loki/#ingester-durability): **The index-gateway and compactor are ephemeral too**, so they

@@ -4112,9 +4112,13 @@ alloy-gateway:
               - key: ca.crt
                 path: ca.crt
 
+    # -- Evict one gateway at a time. Each eviction reshards its targets onto
+    # the others, so several at once, at a release's peak, can push the rest
+    # past their memory. Set `minAvailable` only together with
+    # `maxUnavailable: null`; the subchart refuses both.
     podDisruptionBudget:
       enabled: true
-      minAvailable: 1
+      maxUnavailable: 1
 
     autoscaling:
       horizontal:
@@ -4671,10 +4675,10 @@ loki:
       # Without a gateway, this is the exposed write component.
       type: ClusterIP
 
-    # -- Configuration for pod disruption budget for the distributor microservice.
+    # -- PDB for the distributor. One at a time, because it scales past two.
     podDisruptionBudget:
       enabled: true
-      minAvailable: 1
+      maxUnavailable: 1
 
     # -- Resource requests (medium install). Tune per profile.
     resources:
@@ -4799,10 +4803,10 @@ loki:
       targetCPUUtilizationPercentage: 60
       targetMemoryUtilizationPercentage: 75
 
-    # -- PDB for querier.
+    # -- PDB for querier. One at a time, because it scales past two.
     podDisruptionBudget:
       enabled: true
-      minAvailable: 1
+      maxUnavailable: 1
 
     # -- Resource requests.
     # This assumes a medium install by default.
@@ -4830,10 +4834,10 @@ loki:
       targetCPUUtilizationPercentage: 60
       targetMemoryUtilizationPercentage: 75
 
-    # -- PDB for query-frontend.
+    # -- PDB for query-frontend. One at a time, because it scales past two.
     podDisruptionBudget:
       enabled: true
-      minAvailable: 1
+      maxUnavailable: 1
 
     # -- Resource requests for query-frontend.
     resources:

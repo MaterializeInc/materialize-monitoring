@@ -229,7 +229,7 @@ tests:
       - hasDocuments:
           count: 0
 
-  # A minAvailable: 1 budget over one replica blocks every node drain.
+  # One replica: a disruption budget protects nothing.
   - it: adhoc renders no Alloy gateway disruption budget
     values:
       - ../profiles/adhoc.values.yaml
