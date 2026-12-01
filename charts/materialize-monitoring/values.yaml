@@ -7219,7 +7219,7 @@ node-exporter:
   image:
     registry: quay.io
     repository: prometheus/node-exporter
-    tag: v1.12.1
+    tag: v1.13.1
     distroless: true
 
   # -- Resource envelope, matching what Materialize runs in production today.
