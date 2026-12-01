@@ -34,6 +34,9 @@ tests:
       - equal:
           path: spec.metrics[0].resource.name
           value: cpu
+      - equal:
+          path: spec.metrics[0].resource.target.averageUtilization
+          value: 60
       # Exactly one metric: the subchart renders memory first when it is set, so
       # a re-added target would take index 0 and leave CPU at 1. Asserting the
       # length is what catches it rather than just the name above.

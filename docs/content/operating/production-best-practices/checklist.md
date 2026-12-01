@@ -637,8 +637,8 @@ Skip one of these and the stack runs short of resources, or costs more than it n
   everything else identifying to **structured metadata**.
 - [x] `[chart]` [Alloy](../alloy/#cardinality): Per-level rate limits, a per-node pod-log rate cap in the agent
   (`AGENT_POD_LOG_RATE_LIMIT` / `AGENT_POD_LOG_BURST`), stale lines dropped (`older_than`), and oversized lines cut to fit Loki (`stage.truncate`).
-- [x] `[chart]` [Alloy](../alloy/#gateway-autoscaling): **Horizontal autoscaling on CPU only** (2–8 replicas, 50%;
-  3–10 at 60% with `alloy-gateway-large`), with slow scale-down: only after an hour of low CPU, and one pod per ten minutes.
+- [x] `[chart]` [Alloy](../alloy/#gateway-autoscaling): **Horizontal autoscaling on CPU only** at 60% (2–8 replicas,
+  or 3–10 with `alloy-gateway-large`), with slow scale-down: only after an hour of low CPU, and one pod per ten minutes.
 - [x] `[chart]` [node-exporter](../node-exporter/#collectors): A collector **allowlist** rather than upstream defaults,
   so a node_exporter release can't add collectors behind you.
   Per-pod veths and kubelet per-pod mounts are excluded from the network and filesystem collectors.

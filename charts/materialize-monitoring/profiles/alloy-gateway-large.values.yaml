@@ -33,4 +33,3 @@ alloy-gateway:
         # four pods at 2.7M series and six at 4M. Ten leaves room for a release.
         minReplicas: 3
         maxReplicas: 10
-        targetCPUUtilizationPercentage: 60

@@ -101,9 +101,36 @@ tests:
           value: 6
       - equal:
           path: spec.template.spec.containers[0].resources.requests.memory
-          value: 8Gi
+          value: 12Gi
       - notExists:
           path: spec.template.spec.containers[0].resources.limits.memory
+
+  # Thanos sets no GOMEMLIMIT, so the heap reaches twice the live data before
+  # the GC collects. At large, the profile sets one below the memory request.
+  - it: large sets GOMEMLIMIT on Receive
+    values:
+      - ../profiles/thanos-large.values.yaml
+    template: ../charts/thanos/templates/receive/statefulset.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOMEMLIMIT
+            value: 10GiB
+
+  # The limit covers the WAL checkpoint at compaction during a release, when
+  # much of the log is on disk twice.
+  - it: large budgets Receive's disk for compaction
+    values:
+      - ../profiles/thanos-large.values.yaml
+    template: ../charts/thanos/templates/receive/statefulset.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.ephemeral-storage
+          value: 6Gi
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.ephemeral-storage
+          value: 12Gi
 
   - it: small keeps Receive at three replicas, one per zone
     values:

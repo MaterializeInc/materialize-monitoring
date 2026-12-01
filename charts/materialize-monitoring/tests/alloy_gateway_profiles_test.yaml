@@ -49,7 +49,7 @@ tests:
             name: GOMEMLIMIT
           any: true
 
-  - it: large raises the replica range and the CPU target
+  - it: large raises the replica range and keeps the CPU target
     template: ../charts/alloy-gateway/templates/hpa.yaml
     asserts:
       - equal:

@@ -57,18 +57,26 @@ thanos:
     # pod fails the sixth of the writes that hash to it.
     extraArgs:
       - --receive.replication-factor=2
+    # -- Holds the heap near 10GiB instead of letting it reach twice the live
+    # data. There's still no memory limit, so past it the GC spends CPU rather
+    # than the pod being killed.
+    extraEnv:
+      - name: GOMEMLIMIT
+        value: 10GiB
     resources:
       requests:
         cpu: 1500m
-        memory: 8Gi
-        # -- ~133k samples/s at RF 2 across six pods is ~44k samples/s each, so
-        # 6h is ~1.6Gi per pod plus WAL. On an `emptyDir` (see the base
-        # values), so this is the per-pod node-disk requirement made explicit to
-        # the scheduler — check it against a node's *allocatable* ephemeral
-        # storage, which is far below its disk size.
+        # -- Each pod holds ~1.3M head series at the envelope, and up to ~2.5M
+        # while a release's two generations overlap: ~5.5GiB live at 2.3KiB a
+        # series. With `GOMEMLIMIT` above, that peak stays near the request.
+        memory: 12Gi
+        # -- ~4KiB per head series at a compaction peak: ~5GiB at steady state.
+        # Check it against a node's *allocatable* ephemeral storage.
         ephemeral-storage: 6Gi
       limits:
-        ephemeral-storage: 8Gi
+        # -- ~10GiB at a compaction peak during a release. Past the limit the
+        # kubelet evicts the pod, and its un-uploaded blocks go with it.
+        ephemeral-storage: 12Gi
 
   storegateway:
     resources:
