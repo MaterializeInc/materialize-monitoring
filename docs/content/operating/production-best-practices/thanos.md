@@ -95,14 +95,27 @@ To use 3, set `--receive.replication-factor=3` in `receive.extraArgs`, and resta
 This is the opposite axis from Loki, where bytes per second drives everything.
 Thanos keys off cardinality, and the derived quantities split across components:
 
-- **Receive memory** → **active series**.
-  Budget ~3 KB per series held.
+- **Receive memory** → **head series**, which run ahead of active series.
+  Budget about 6KiB per head series; see [Receive memory follows the head](#thanos-receive-head).
 - **Receive CPU and local disk** → **ingested samples/sec**, which is active series ÷ scrape interval.
   Every scrape surface this chart generates defaults to **30s**.
 - **Store Gateway and Compactor** → **block volume under retention**.
 - **Query and Query Frontend** → **query concurrency**, independent of ingest.
 
 Those four move independently, which is why halving the scrape interval doubles Receive's CPU and disk while leaving its memory untouched.
+
+### Receive memory follows the head {#thanos-receive-head}
+
+Receive's memory is its TSDB head, and the head holds more than the active series.
+Receive cuts a block only once the head's oldest sample is more than 3 hours old.
+It checks every 2 hours, so the head can hold up to about 5 hours of series.
+Every series active in that window stays in memory, including series that a release has replaced.
+A release that gives every pod a new name holds both generations of series until the old ones age out of the head.
+
+In a load test of Thanos v0.42.5, Receive's live heap was about 2.3KiB per head series.
+Thanos sets no `GOMEMLIMIT`, so the Go garbage collector let the heap grow to about twice the live data before collecting.
+The receiver that ran out of memory held 3.3M head series at 19.8GiB, about 6KiB each.
+Size Receive's memory from the head series at a release's peak, not from the steady state.
 
 ### Choosing a profile {#choosing-a-thanos-profile}
 
@@ -336,6 +349,15 @@ The two behave differently and the difference matters:
 That second point is why the limits in [Per-size resources](#thanos-per-size-resources) carry deliberate headroom over
 the requests rather than matching them: **evicting Receive destroys exactly the un-uploaded window the replication
 factor exists to protect**, so a limit set tight enough to bite regularly would manufacture the failure this design avoids.
+
+**Set the limit for compaction, not for the steady state.**
+After Receive cuts a block, it checkpoints its write-ahead log.
+The checkpoint copies every sample newer than the block.
+Receive deletes the old segments only after the copy is written, so for a while much of the log is on disk twice.
+The first block after a restart is the worst case: it can cover only minutes, so the checkpoint copies nearly the whole log.
+In a load test at 3.3M head series per receiver, disk use rose from about 8GiB to at least 12.1GiB during compaction, about 4KiB per head series.
+The kubelet evicted two receivers at their 12Gi limit, and each eviction deleted the blocks its pod hadn't uploaded.
+At a 30s scrape interval, budget the limit at about 4KiB per head series at a release's peak, uploaded blocks included.
 
 > [!WARNING]
 >   **Size these against a node's *allocatable* ephemeral storage, not its disk size.**

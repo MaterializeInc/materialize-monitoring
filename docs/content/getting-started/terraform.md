@@ -86,7 +86,7 @@ These are set on the `monitoring` module block rather than as root variables, so
 
 | Variable | Default | Notes |
 |---|---|---|
-| `sizing` | `"medium"` | `small`, `medium`, or `large`. The chart's defaults *are* medium, so that tier applies no overlay. Start at `small` for dev or a constrained node pool |
+| `sizing` | `"medium"` | `small`, `medium`, or `large`. The chart's defaults *are* medium, so that tier applies no overlay. Start at `small` for dev or a constrained node pool. `large` also sizes the Alloy gateway |
 | `node_selector` | `{}` | Reaches every centralized workload. **Not** the Alloy agent DaemonSet, which must run on every node — see [Scheduling](#scheduling) |
 | `tolerations` | `[]` | Reaches the agent too, since tolerations widen rather than narrow where a pod may run |
 | `namespace` | `"monitoring"` | Also the namespace half of every workload-identity subject |

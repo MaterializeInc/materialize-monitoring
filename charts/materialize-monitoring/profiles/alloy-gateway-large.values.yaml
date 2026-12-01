@@ -1,0 +1,56 @@
+# Alloy gateway profile: large (L)
+#
+# Overlay on top of the chart defaults (which target a medium install).
+# Compose after the base values, e.g. `-f profiles/alloy-gateway-large.values.yaml`.
+# The Terraform module composes it for `sizing = "large"`, beside
+# `loki-large` and `thanos-large`.
+#
+# Envelope this profile is sized for (see Operating > Production Best Practices,
+# "Sizing the gateway"): the same as `thanos-large`,
+#   ~4M active series · ~133k samples/s at 30s
+#
+# This file defines ONLY the deltas from the medium defaults: a bigger pod, a
+# higher replica floor and ceiling, and a higher CPU target. `GOMEMLIMIT` and the
+# memory limiter's thresholds are derived from the memory limit (`AUTOMEMLIMIT`
+# in the base values), so they follow the new limit without being restated.
+#
+# Measured in a load test of the gateway in front of Thanos Receive: at 5.9M
+# scraped series, ten of these pods at a 60% CPU target held the remote-write
+# backlog under a second, and fourteen held it through a 9.1M-series release
+# burst.
+
+tags:
+  alloy-gateway: true
+
+alloy-gateway:
+  alloy:
+    # -- Four times the medium pod. Memory is sized from the series a pod holds:
+    # about 200MiB plus 2.6KiB per series. At the floor of three replicas, each
+    # pod holds a third of the envelope's 4M series, about 3.5GiB live, roughly
+    # half of the 6.4GiB `GOMEMLIMIT`. At that load the CPU target runs about
+    # six pods, which leaves room for the two things an average misses.
+    # Clustering assigns whole targets, so the largest target's series all land
+    # on one pod. A pod also keeps the series of targets a reshard moved away
+    # until its write-ahead log checkpoints.
+    # Requests equal limits, as in the base values, so the scheduler reserves
+    # the memory `GOMEMLIMIT` assumes.
+    resources:
+      limits:
+        cpu: 2
+        memory: 8Gi
+      requests:
+        cpu: 2
+        memory: 8Gi
+
+  controller:
+    autoscaling:
+      horizontal:
+        # -- Three is the floor the memory sizing above assumes. The load test
+        # needed ten pods at 5.9M series and fourteen at 9.1M, so twenty leaves
+        # room for a release burst above the envelope.
+        minReplicas: 3
+        maxReplicas: 20
+        # -- Higher than medium's 50%. A 2-core pod keeps 0.8 cores in reserve
+        # at 60%, more than a medium pod's whole request, and the load test
+        # held its backlog under a second at this target.
+        targetCPUUtilizationPercentage: 60

@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/helm-unittest/helm-unittest/main/schema/helm-testsuite.json
+#
+# Tests for the Alloy gateway's size profile.
+#
+# The profile changes the pod and the HPA and nothing else. The derived memory
+# settings are what make that enough: `GOMEMLIMIT` comes from AUTOMEMLIMIT and
+# the memory limit, and the memory limiter's thresholds are percentages of the
+# same limit. A profile that restated `extraEnv` would replace the list, and an
+# explicit `GOMEMLIMIT` would pin the ceiling under any later resize, so these
+# tests check that the profile left both alone.
+suite: alloy gateway size profiles
+release:
+  name: test-mon
+  namespace: test-monitoring
+set:
+  tags.default: false
+  pipeline.destinations.loki.url: https://logs.example.com/loki/api/v1/push
+  pipeline.destinations.thanos.url: https://metrics.example.com/api/v1/receive
+values:
+  - ../profiles/alloy-gateway-large.values.yaml
+tests:
+  # `tags.default: false` with no other tag would render no gateway at all, so
+  # this case passing means the profile turned it on, as the Loki and Thanos
+  # profiles turn on theirs.
+  - it: large enables the gateway on its own
+    template: ../charts/alloy-gateway/templates/controllers/deployment.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: large sizes the gateway pod with requests equal to limits
+    template: ../charts/alloy-gateway/templates/controllers/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources
+          value:
+            limits:
+              cpu: 2
+              memory: 8Gi
+            requests:
+              cpu: 2
+              memory: 8Gi
+
+  - it: large keeps GOMEMLIMIT derived from the memory limit
+    template: ../charts/alloy-gateway/templates/controllers/deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AUTOMEMLIMIT
+            value: "0.8"
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: GOMEMLIMIT
+          any: true
+
+  - it: large raises the replica range and the CPU target
+    template: ../charts/alloy-gateway/templates/hpa.yaml
+    asserts:
+      - equal:
+          path: spec.minReplicas
+          value: 3
+      - equal:
+          path: spec.maxReplicas
+          value: 20
+      - equal:
+          path: spec.metrics
+          value:
+            - type: Resource
+              resource:
+                name: cpu
+                target:
+                  type: Utilization
+                  averageUtilization: 60
+
+  # The HPA's behavior block is a map, so the profile's sibling keys merge into
+  # it. This pins that the slow scale-down survives the overlay.
+  - it: large keeps the slow scale-down
+    template: ../charts/alloy-gateway/templates/hpa.yaml
+    asserts:
+      - equal:
+          path: spec.behavior.scaleDown.stabilizationWindowSeconds
+          value: 3600

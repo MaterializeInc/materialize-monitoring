@@ -16,9 +16,9 @@ locals {
   # ----------------------------------------------------------------------------
   # Read straight from the chart directory, so a profile and the chart version
   # that ships it can never disagree. `medium` is the chart's own defaults and
-  # therefore has no files. Profiles that do not exist yet are skipped rather
-  # than failing, which is how the Thanos profiles start applying the moment
-  # they land without a change here.
+  # therefore has no files. A component with no profile at a tier is skipped
+  # rather than failing, and keeps the chart default there: there is an
+  # `alloy-gateway-large` but no `alloy-gateway-small`.
   #
   # This depends on the whole repository being present alongside the module.
   # It is with the two supported source forms — a git source clones the repo,
@@ -58,6 +58,7 @@ locals {
   candidate_profiles = var.sizing == "medium" ? [] : [
     "${local.profile_dir}/loki-${var.sizing}.values.yaml",
     "${local.profile_dir}/thanos-${var.sizing}.values.yaml",
+    "${local.profile_dir}/alloy-gateway-${var.sizing}.values.yaml",
   ]
 
   sizing_profiles = [
