@@ -92,7 +92,7 @@ This is the opposite axis from Loki, where bytes per second drives everything.
 Thanos keys off cardinality, and the derived quantities split across components:
 
 - **Receive memory** → **head series**, which run ahead of active series.
-  Budget about 6KiB per head series; see [Receive memory follows the head](#thanos-receive-head).
+  See [Receive memory follows the head](#thanos-receive-head).
 - **Receive CPU and local disk** → **ingested samples/sec**, which is active series ÷ scrape interval.
   Every scrape surface this chart generates defaults to **30s**.
 - **Store Gateway and Compactor** → **block volume under retention**.
@@ -108,10 +108,23 @@ It checks every 2 hours, so the head can hold up to about 5 hours of series.
 Every series active in that window stays in memory, including series that a release has replaced.
 A release that gives every pod a new name holds both generations of series until the old ones age out of the head.
 
-In a load test of Thanos v0.42.5, Receive's live heap was about 2.3KiB per head series.
-Thanos sets no `GOMEMLIMIT`, so the Go garbage collector let the heap grow to about twice the live data before collecting.
+Size Receive's memory from the head series at a release's peak, not from the steady state:
+
+- **Live data** is about 2.3KiB per head series.
+- **Without `GOMEMLIMIT`**, budget about 6KiB per head series.
+  Thanos sets none, so the Go garbage collector lets the heap reach about twice the live data before it collects.
+- **With `GOMEMLIMIT`**, the heap stays near the limit while the live data fits under it.
+  The `thanos-large` profile sets `GOMEMLIMIT=10GiB` with a 12Gi request and no memory limit.
+  Past `GOMEMLIMIT`, the collector spends CPU rather than the pod being killed.
+
+<details>
+<summary>Load-test results behind these numbers</summary>
+
+In a load test of Thanos v0.42.5 with no `GOMEMLIMIT`, Receive's live heap was about 2.3KiB per head series.
+Its working set ran at about twice that.
 The receiver that ran out of memory held 3.3M head series at 19.8GiB, about 6KiB each.
-Size Receive's memory from the head series at a release's peak, not from the steady state.
+
+</details>
 
 ### Choosing a profile {#choosing-a-thanos-profile}
 
@@ -190,8 +203,8 @@ The chart's defaults are the M column, and the `thanos-small` and `thanos-large`
 
 | Component | S | M | L |
 |---|---|---|---|
-| Receive (RF 2, `emptyDir`) | 3 × (250m / 1Gi) | 3 × (500m / 4Gi) | 6 × (1500m / 8Gi) |
-| Receive `ephemeral-storage` req / limit | 2Gi / 3Gi | 4Gi / 6Gi | 6Gi / 8Gi |
+| Receive (RF 2, `emptyDir`) | 3 × (250m / 1Gi) | 3 × (500m / 4Gi) | 6 × (1500m / 12Gi), `GOMEMLIMIT=10GiB` |
+| Receive `ephemeral-storage` req / limit | 2Gi / 3Gi | 4Gi / 6Gi | 6Gi / 12Gi |
 | Store Gateway | 2 × (100m / 1Gi) | 2 × (500m / 3Gi) | 2 × (1500m / 8Gi) |
 | Store Gateway **PVC** | 10Gi | 10Gi | 20Gi |
 | Compactor (singleton) | 1 × (500m / 1Gi) | 1 × (1 / 2Gi) | 1 × (3 / 8Gi) |
@@ -351,9 +364,15 @@ After Receive cuts a block, it checkpoints its write-ahead log.
 The checkpoint copies every sample newer than the block.
 Receive deletes the old segments only after the copy is written, so for a while much of the log is on disk twice.
 The first block after a restart is the worst case: it can cover only minutes, so the checkpoint copies nearly the whole log.
-In a load test at 3.3M head series per receiver, disk use rose from about 8GiB to at least 12.1GiB during compaction, about 4KiB per head series.
-The kubelet evicted two receivers at their 12Gi limit, and each eviction deleted the blocks its pod hadn't uploaded.
 At a 30s scrape interval, budget the limit at about 4KiB per head series at a release's peak, uploaded blocks included.
+
+<details>
+<summary>Load-test results behind this budget</summary>
+
+At 3.3M head series per receiver, disk use rose from about 8GiB to at least 12.1GiB during compaction.
+The kubelet evicted two receivers at their 12Gi limit, and each eviction deleted the blocks its pod hadn't uploaded.
+
+</details>
 
 > [!WARNING]
 >   **Size these against a node's *allocatable* ephemeral storage, not its disk size.**

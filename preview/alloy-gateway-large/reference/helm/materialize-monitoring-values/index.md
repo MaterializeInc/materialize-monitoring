@@ -7373,10 +7373,11 @@ If you want its recommendations without its actions, set
 }</pre>
 </td>
       <td class="helm-value-desc">Resource requests for Receive. Medium sizing.
-Memory is the cell to get right: budget ~3 KB per active series held. Each
-pod holds `replicationFactor / replicaCount` of the series, which is two
-thirds at the defaults; at `replicaCount == replicationFactor` **every pod
-holds every series**.
+Memory is the cell to get right, and it follows head series rather than
+active series; see Production Best Practices > Metrics (Thanos) for the
+per-series budget. Each pod holds `replicationFactor / replicaCount` of
+the series, which is two thirds at the defaults; at
+`replicaCount == replicationFactor` **every pod holds every series**.
 
 No memory limit, deliberately, and for a sharper reason than elsewhere in
 this chart: an OOM-kill drops the un-uploaded block window, and unlike
