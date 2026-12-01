@@ -31,6 +31,6 @@ dependencies:
   version: 3.14.0
 - name: prometheus-postgres-exporter
   repository: oci://ghcr.io/prometheus-community/charts
-  version: 8.2.5
-digest: sha256:cdcd6490fb33f810bb7a415fc29a2afcc60fa3ebd105210046a96616272da84d
-generated: "2026-11-30T20:32:56.139908364Z"
+  version: 8.3.0
+digest: sha256:f52415b99b2a32425a030ba021155a0a0190b1b8cf0a6fd70d4abb00ed1039b2
+generated: "2026-12-01T19:14:23.841910396Z"
