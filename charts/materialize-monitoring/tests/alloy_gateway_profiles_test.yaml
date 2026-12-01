@@ -2,12 +2,8 @@
 #
 # Tests for the Alloy gateway's size profile.
 #
-# The profile changes the pod and the HPA and nothing else. The derived memory
-# settings are what make that enough: `GOMEMLIMIT` comes from AUTOMEMLIMIT and
-# the memory limit, and the memory limiter's thresholds are percentages of the
-# same limit. A profile that restated `extraEnv` would replace the list, and an
-# explicit `GOMEMLIMIT` would pin the ceiling under any later resize, so these
-# tests check that the profile left both alone.
+# `GOMEMLIMIT` and the memory limiter follow the memory limit, so the profile
+# must leave `extraEnv` alone.
 suite: alloy gateway size profiles
 release:
   name: test-mon
@@ -19,9 +15,7 @@ set:
 values:
   - ../profiles/alloy-gateway-large.values.yaml
 tests:
-  # `tags.default: false` with no other tag would render no gateway at all, so
-  # this case passing means the profile turned it on, as the Loki and Thanos
-  # profiles turn on theirs.
+  # With `tags.default: false`, only the profile's tag can render the gateway.
   - it: large enables the gateway on its own
     template: ../charts/alloy-gateway/templates/controllers/deployment.yaml
     asserts:
@@ -74,8 +68,7 @@ tests:
                   type: Utilization
                   averageUtilization: 60
 
-  # The HPA's behavior block is a map, so the profile's sibling keys merge into
-  # it. This pins that the slow scale-down survives the overlay.
+  # The profile merges into the HPA values; the slow scale-down must survive.
   - it: large keeps the slow scale-down
     template: ../charts/alloy-gateway/templates/hpa.yaml
     asserts:

@@ -16,9 +16,8 @@ locals {
   # ----------------------------------------------------------------------------
   # Read straight from the chart directory, so a profile and the chart version
   # that ships it can never disagree. `medium` is the chart's own defaults and
-  # therefore has no files. A component with no profile at a tier is skipped
-  # rather than failing, and keeps the chart default there: there is an
-  # `alloy-gateway-large` but no `alloy-gateway-small`.
+  # therefore has no files. A component with no profile at a tier keeps the
+  # chart default (there is no `alloy-gateway-small`).
   #
   # This depends on the whole repository being present alongside the module.
   # It is with the two supported source forms — a git source clones the repo,

@@ -266,8 +266,8 @@ variable "sizing" {
     Deployment size. The chart's defaults target `medium`, and the small/large profiles are deltas
     from it, so `medium` intentionally applies no profile at all.
 
-    `small` and `large` apply the Loki and Thanos profiles for that size, and `large` also applies
-    `alloy-gateway-large`. A component with no profile at a size keeps the chart default.
+    `large` also applies `alloy-gateway-large`. A component with no profile at a size keeps the
+    chart default.
 
     Profiles are read from the chart directory in this repository at the same commit as the pinned
     chart version, so they cannot drift from it.
