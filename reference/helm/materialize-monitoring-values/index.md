@@ -10106,7 +10106,7 @@ See the Terraform modules design doc for the full argument.
   "distroless": true,
   "registry": "quay.io",
   "repository": "prometheus/node-exporter",
-  "tag": "v1.12.1"
+  "tag": "v1.13.1"
 }</pre>
 </td>
       <td class="helm-value-desc">Container image. Split into registry / repository / tag so Renovate's `helm-values` manager can bump the exporter independently of the subchart version — the two move on different cadences and a chart release is not a prerequisite for a node_exporter CVE fix.  `distroless: true` appends `-distroless` to the tag, giving an image with no shell and no package manager. node_exporter reads the host's `/proc`, `/sys` and `/` — a shell in that container is a materially better foothold than a shell in most others, and nothing in our configuration needs one.
