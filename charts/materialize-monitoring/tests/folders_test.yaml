@@ -136,3 +136,29 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+
+  # Pulumi runs no Helm hooks, so the `pre-delete` cleanup never happens under
+  # it. This annotation is what makes it delete the folder, and wait out the
+  # finalizer, before it deletes the operator.
+  - it: should depend on the bundled grafana-operator
+    asserts:
+      - equal:
+          path: metadata.annotations["config.kubernetes.io/depends-on"]
+          value: apps/namespaces/test-monitoring/Deployment/grafana-operator
+
+  # The reference has to name the Deployment where the subchart puts it.
+  - it: should follow the operator into its own namespace
+    set:
+      grafana-operator.namespaceOverride: test-operator
+    asserts:
+      - equal:
+          path: metadata.annotations["config.kubernetes.io/depends-on"]
+          value: apps/namespaces/test-operator/Deployment/grafana-operator
+
+  # A reference to a resource outside the render is an error to those tools.
+  - it: should not depend on an operator this release does not run
+    set:
+      grafana-operator.enabled: false
+    asserts:
+      - notExists:
+          path: metadata.annotations["config.kubernetes.io/depends-on"]

@@ -347,3 +347,10 @@ tests:
           path: spec.datasource.url
           value: http://alertmanager.alertmanager.svc.cluster.local:9093
         documentIndex: 2
+
+  # See the same test in `folders_test.yaml`.
+  - it: should depend on the bundled grafana-operator
+    asserts:
+      - equal:
+          path: metadata.annotations["config.kubernetes.io/depends-on"]
+          value: apps/namespaces/test-monitoring/Deployment/grafana-operator
