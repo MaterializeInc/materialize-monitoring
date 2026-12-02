@@ -87,7 +87,7 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].livenessProbe.httpGet
           value:
-            path: /api/health
+            path: /healthz
             port: grafana
             scheme: HTTPS
       - equal:
