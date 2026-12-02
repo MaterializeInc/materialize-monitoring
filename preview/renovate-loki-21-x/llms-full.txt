@@ -2101,7 +2101,7 @@ Four anchors at the top carry those; if your mirror is flat and path-preserving 
 Four images spell their registry inside `image.repository` rather than taking a separate `registry` key, so anchors cannot reach them and they are written out in full — they are marked `HAND-EDIT` at the line, and missing one is the likely way to get this half-applied.
 
 The pull-secret overlay is a separate file because the subcharts do not agree on which global to read.
-Alloy reads `global.image.pullSecrets`; Thanos, Grafana, kube-state-metrics and node-exporter read `global.imagePullSecrets`; and Loki, grafana-operator, Alertmanager and metrics-server read neither and need their own key.
+Alloy reads `global.image.pullSecrets`; Thanos, Grafana, kube-state-metrics and node-exporter read `global.imagePullSecrets`; and Loki, grafana-operator, Alertmanager, metrics-server, and the postgres-exporter read neither and need their own key.
 Setting only `global.imagePullSecrets` leaves Loki — the largest pod count in the release — pulling anonymously, which surfaces as `ImagePullBackOff` on the ingesters long after `helm install` reports success.
 
 > [!WARNING]
@@ -2119,8 +2119,6 @@ Confirm the cleanup hook's image is pullable before you rely on it: it runs at `
 >   Hardened images run as their own non-root UID, which is generally not the UID the upstream chart writes into `securityContext` — Grafana's chart assumes 472, Loki's assumes 10001.
 >   A mismatch renders and schedules cleanly and then crash-loops on a volume the container cannot write.
 >   Check the UID before pointing one of these at a cluster that holds data.
->
->   These images also ship no package manager, so `grafana.plugins` — which installs at container start — silently gets you a Grafana without those plugins. Bake them into a derived image instead.
 
 #### Why there is no Bitnami profile {#no-bitnami-profile}
 
@@ -9942,9 +9940,6 @@ Skip one of these and part of the stack stops working without an error, so nothi
 - [ ] `[operator]` [Grafana](../grafana/): **Set `grafana.ini.server.root_url`** to the URL users actually reach.
   Share links, alert notification links, and OAuth redirect URIs are all built from it, and all three break silently when it disagrees with the host.
   A render-time check covers it.
-- [ ] `[operator]` [Grafana](../grafana/#plugins): **A hardened Grafana can't install plugins at start**, so
-  `grafana.plugins` silently gets you a Grafana without them.
-  Bake them into a derived image instead.
 - [ ] `[operator]` [Grafana](../grafana/): Alert on Grafana being down.
   It isn't a data-loss incident, but it's the interface every other alert is investigated through.
 - [ ] `[operator]` [Alertmanager](../../../alerting/channels/): **Configure at least one receiver.**
@@ -10135,9 +10130,11 @@ These failures are loud, but they can read like chart bugs.
 - [ ] `[consumer]` [Images](../stack-wide/#pull-secret-globals): **Create the pull Secret in every namespace the stack renders into.**
   Helm doesn't create it, and a Secret is namespaced, so a split-namespace install needs one copy per namespace, not one for the release.
 - [ ] `[operator]` [Images](../stack-wide/#images-and-registries): **Verify the vendor's tag strings before install.**
-  Hardened-image vendors track upstream versions without always spelling them identically: a leading `v` is commonly
-  dropped, and a DHI mirror carries only the tags you chose to mirror.
-  The profiles inherit the chart's tags rather than restating them, so add an explicit `tag` for any image whose string differs.
+  Hardened-image vendors track upstream versions without always spelling them identically.
+  DHI drops the leading `v`, and a DHI mirror carries only the tags you chose to mirror.
+  Chainguard publishes both spellings, but keeps only the newest patch of each release line it supports.
+  The `docker-hardened-images` profile inherits the chart's tags wherever it can, so add an explicit `tag` for any image whose string differs.
+  The `chainguard` profile names a release line for each image, such as `v0.42`, so confirm Chainguard still publishes each line.
 - [ ] `[operator]` [Images](../stack-wide/#images-and-registries): **Alloy is a rebuild, not a retag.**
   The chart runs a Materialize build of Alloy carrying the custom components the pipelines are written against, and a
   stock vendor Alloy fails config validation at startup.
@@ -10205,7 +10202,7 @@ These failures are loud, but they can read like chart bugs.
   so a bad config fails the release rather than a running pod.
 - [x] `[chart]` [Images](../stack-wide/#images-and-registries): `profiles/registry/` ships the `mirror` overlay, the two
   hardened-vendor overlays, and the `pull-secret` overlay, with unit tests asserting the pull secret reaches each of the
-  four subcharts that read no global.
+  subcharts that read no global.
 - [x] `[chart]` [Images](../stack-wide/#image-pull-secret-gaps): The `pre-delete` cleanup hook and both pre-install
   validator Jobs carry `imagePullSecrets`, merged from both global spellings and deduplicated by name.
 - [x] `[chart]` [Scheduling](../../../getting-started/helm/#scheduling-profile): The `scheduling` profile carries the
@@ -10545,6 +10542,10 @@ If your mirroring happens in containerd or via an `ImageDigestMirrorSet`, none o
 the upstream registry and the redirect is invisible to Helm.
 See [Getting Started > Helm](../../../getting-started/helm/#registry-profiles) for the composition order.
 
+The Terraform module takes the same overlays as inputs: `image_registries` for the mirror, `hardened_images` for a vendor, and `image_pull_secrets` for the credential.
+It fills in each overlay's placeholders, so you edit no file.
+For more information, see the [Terraform variable reference](../../../reference/terraform/materialize-monitoring-variables/).
+
 ### No single global reaches every subchart {#pull-secret-globals}
 
 This is the part that looks solved and is not.
@@ -10554,11 +10555,12 @@ Helm propagates `global` into every subchart, but each subchart decides for itse
 |---|---|
 | `global.image.pullSecrets` | `alloy-agent`, `alloy-gateway` |
 | `global.imagePullSecrets` | `thanos`, `grafana`, `kube-state-metrics`, `node-exporter` |
-| *neither — needs its own key* | `loki`, `grafana-operator`, `alertmanager`, `metrics-server` |
+| *neither — needs its own key* | `loki`, `grafana-operator`, `alertmanager`, `metrics-server`, `postgres-exporter` |
 
 Setting only `global.imagePullSecrets` therefore leaves Loki — the largest pod count in the release — pulling anonymously.
 It does not fail the render or the install: it surfaces as `ImagePullBackOff` on the ingesters some minutes after `helm install` reports success.
 The `pull-secret` profile sets all three groups, which is the whole reason it exists as a file rather than as two `--set` flags.
+The postgres-exporter's key, `postgres-exporter.image.pullSecrets`, takes bare Secret names where every other key takes `{name: ...}` maps.
 
 The matching trap on the registry side is `global.imageRegistry`.
 Loki's image helper coalesces it **ahead of** every per-component `image.registry`, so setting it to reach one mirror
@@ -10573,8 +10575,11 @@ Hardened images keep the upstream binary and drop everything around it, which is
   Grafana's chart writes `runAsUser: 472` and Loki's `10001`, while a hardened rebuild runs as whatever the vendor chose.
   A mismatch renders and schedules cleanly, then crash-loops on a volume the container cannot write.
   Check the image's UID and align the relevant `securityContext` before pointing one at a cluster that holds data.
-- **No package manager means no start-time plugin installation.**
-  See [Grafana plugins](../grafana/#plugins).
+- **A patch tag may not exist.**
+  Chainguard keeps only the newest patch of each release line it supports, so the patch the chart pins stops resolving once the next one ships.
+  The `chainguard` profile names the release line instead, such as `v0.42` for `v0.42.5`.
+  Those tags float: a restarted pod can pull a newer patch than its neighbors run.
+  To hold a patch, set an exact `tag` that you have confirmed is in your organization.
 - **A vendor outside the two profiled here may not be a retag at all.**
   Both shipped profiles keep the upstream entrypoint, arguments, and layout, which is what makes them a values change.
   A vendor that rebuilds around its own charts is a port, and the render can fail before you get as far as the UID — a
@@ -11848,9 +11853,9 @@ That's a startup dependency on a third-party service, and an unpinned entry lets
 Grafana, so pin every entry as `name@version` or bake plugins into a derived image.
 A validator warns on an unpinned entry.
 
-**A hardened Grafana can't install plugins at start.**
-Hardened images ship no shell and no package manager, so `grafana.plugins` silently gets you a Grafana without those plugins rather than an error.
-Bake them into a derived image instead.
+**A hardened Grafana installs plugins the same way.**
+The chart passes `grafana.plugins` to the Grafana server as `GF_PLUGINS_PREINSTALL_SYNC`, and the server downloads and installs the plugins before it starts serving.
+Nothing runs in a shell or through `grafana cli`, so an image that ships neither still installs them.
 
 **Bundled data source plugins stay at the image's versions** (`grafana.ini.plugins.preinstall_auto_update: false`).
 Grafana otherwise updates the Prometheus and Loki plugins it bundles to the newest release on grafana.com at every
@@ -13684,6 +13689,15 @@ Three cases still need you:
 > [!WARNING]
 >   Removing the CRDs is a separate `kubectl delete crd`, and that cascades to **every** `Grafana*` and `Prometheus*` custom resource in the cluster, including ones this stack did not create.
 >   Do it last, after the release is gone: with finalizers still pending, the CRD itself hangs in `Terminating`, which blocks re-installing the CRDs as well as removing them.
+
+## Tools that run no Helm hooks
+
+Some tools render the chart and apply the manifests themselves, so the `pre-delete` hook never runs.
+Pulumi's `helm.v4.Chart` is one.
+For those tools, the chart's `GrafanaFolder` and `GrafanaDatasource` resources carry a `config.kubernetes.io/depends-on` annotation that names the grafana-operator Deployment.
+A tool that honors the annotation, as Pulumi does, deletes those resources and waits for their finalizers before it deletes the operator.
+The annotation can't name a resource in another release, so the `GrafanaManifest` resources in the dashboards charts don't carry it.
+Delete those releases before this one.
 
 ## Ordered teardown, by hand
 
@@ -15924,12 +15938,12 @@ You may consider Garage or RustFS or MinIO for manually provisioned object stora
 | https://grafana.github.io/helm-charts | alloy(alloy-gateway) | 1.16.0 |
 | https://kubernetes-sigs.github.io/metrics-server | metrics-server | 3.14.0 |
 | [oci://ghcr.io/grafana-community/helm-charts](https://github.com/grafana-community/helm-charts) | grafana | 14.5.0 |
-| [oci://ghcr.io/grafana-community/helm-charts](https://github.com/grafana-community/helm-charts) | loki | 21.6.4 |
+| [oci://ghcr.io/grafana-community/helm-charts](https://github.com/grafana-community/helm-charts) | loki | 21.6.5 |
 | [oci://ghcr.io/grafana/helm-charts](https://github.com/grafana/helm-charts) | grafana-operator | 5.26.0 |
-| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | alertmanager | 2.5.1 |
-| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | kube-state-metrics | 9.0.1 |
+| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | alertmanager | 2.5.2 |
+| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | kube-state-metrics | 9.1.1 |
 | [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | prometheus-node-exporter(node-exporter) | 5.2.0 |
-| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | prometheus-postgres-exporter(postgres-exporter) | 8.2.5 |
+| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | prometheus-postgres-exporter(postgres-exporter) | 8.3.0 |
 | [oci://ghcr.io/thanos-community/helm-charts](https://github.com/thanos-community/helm-charts) | thanos | 0.49.0 |
 
 ## Values {#values}
@@ -22163,7 +22177,7 @@ that holds Loki's own HTTP port at phase 2.
   "pullPolicy": "IfNotPresent",
   "registry": "ghcr.io",
   "repository": "jkroepke/access-log-exporter",
-  "tag": "1.0.3"
+  "tag": "1.0.4"
 }</pre>
 </td>
       <td class="helm-value-desc">The access-log exporter sidecar, which turns the gateway's request log into Prometheus metrics.
@@ -24484,8 +24498,9 @@ Renovate can bump the server on its own cadence instead of only when a new
 chart release happens to carry one.
 
 A hardened rebuild is a drop-in swap: point `registry`/`repository` at it and
-keep the tag. Two published options track upstream Grafana versions and keep
-its entrypoint and layout, so a values change is the whole change:
+check the tag, which a vendor doesn't always spell or keep as upstream does.
+Two published options track upstream Grafana versions and keep its layout,
+so a values change is the whole change:
 
   * Chainguard Images — https://images.chainguard.dev/directory/image/grafana/overview
   * Docker Hardened Images — https://docs.docker.com/dhi/ (subscription;
@@ -24494,9 +24509,9 @@ its entrypoint and layout, so a values change is the whole change:
 `profiles/registry/` does this for the whole stack rather than for Grafana
 alone, and carries the pull-secret wiring that goes with it.
 
-Both ship no shell and no package manager, which is the point — and which
-also means `plugins` cannot work, since that installs at container start.
-Bake plugins into the image instead. See the note on `plugins` below.
+Neither ships a package manager, and the Docker Hardened Images runtime
+image ships no shell either. `plugins` depends on neither: the Grafana
+server installs that list itself. See the note on `plugins` below.
 
 Bitnami also publishes a hardened Grafana, but its images are built for
 Bitnami's own charts — Bitnami entrypoints, `/opt/bitnami` paths, UID 1001 —
@@ -24871,10 +24886,14 @@ egress to `grafana.com` on 443 and adds that download to every start and
 every restart — a startup dependency on a third-party service.
 
 For anything load-bearing, bake plugins into the image instead and point
-`image` at it. That is also the only option on a hardened base image, which
-ships no shell for `grafana cli` to run in. Pin an exact plugin version
-either way (`name@version`); an unpinned plugin silently changes underneath
-a pinned Grafana.
+`image` at it. Pin an exact plugin version either way (`name@version`); an
+unpinned plugin silently changes underneath a pinned Grafana.
+
+The subchart passes this list to the Grafana server as
+`GF_PLUGINS_PREINSTALL_SYNC`, and the server downloads and installs the
+plugins before it starts serving. Nothing runs in a shell or through
+`grafana cli`, so a hardened image without them installs plugins the same
+way.
 </td>
     </tr>
     <tr>
@@ -24958,7 +24977,7 @@ the StatefulSet, whose volumes do not follow; see
       <td class="helm-value-default"><pre>
 {
   "repository": "quay.io/prometheus/alertmanager",
-  "tag": "v0.35.0-distroless"
+  "tag": "v0.35.1-distroless"
 }</pre>
 </td>
       <td class="helm-value-desc">Alertmanager image, pinned here rather than inherited from the subchart's `appVersion`.
@@ -25984,7 +26003,7 @@ See the Terraform modules design doc for the full argument.
   "distroless": true,
   "registry": "quay.io",
   "repository": "prometheus/node-exporter",
-  "tag": "v1.12.1"
+  "tag": "v1.13.1"
 }</pre>
 </td>
       <td class="helm-value-desc">Container image. Split into registry / repository / tag so Renovate's `helm-values` manager can bump the exporter independently of the subchart version — the two move on different cadences and a chart release is not a prerequisite for a node_exporter CVE fix.  `distroless: true` appends `-distroless` to the tag, giving an image with no shell and no package manager. node_exporter reads the host's `/proc`, `/sys` and `/` — a shell in that container is a materially better foothold than a shell in most others, and nothing in our configuration needs one.
@@ -26427,7 +26446,7 @@ as one, name it in `externalDependencies.consensus` with `flavor: postgres`.
 {
   "registry": "quay.io",
   "repository": "prometheuscommunity/postgres-exporter",
-  "tag": "v0.20.1"
+  "tag": "v0.21.1"
 }</pre>
 </td>
       <td class="helm-value-desc">Container image, pinned here rather than inherited from the subchart's `appVersion`. So Renovate bumps the exporter on its own cadence, with its own release notes.
@@ -26869,7 +26888,7 @@ not belong here — `git ls-files | awk -F/ '{print $1}' | sort -u` is the quick
     * `materialize-monitoring-crds/`: CRDs chart (`Chart.yaml`, `Chart.lock`, `values.yaml`, `README.md`, `README.md.gotmpl`, `tests/`)
       * `charts/`: the vendored `prometheus-operator-crds` tarball, plus `grafana-operator-crds/` deflated from the upstream operator chart, which publishes no CRDs chart of its own — generated by `bin/extract-grafana-operator-crds.sh` (`make grafana-operator-crds`)
   * `terraform/` (see [Terraform Modules](../design-docs/20260803-terraform-modules/)): the cloud-agnostic module that installs the released charts. Versioned as part of the `materialize-monitoring` component rather than on a stream of its own; per-cloud wrappers live in `materialize-terraform-self-managed`
-    * `modules/materialize-monitoring/`: the module. Concern per file — `values.tf` (composition order), `scheduling.tf`, `storage_class.tf` and `kube_state_metrics.tf` (subchart fan-outs), `destinations.tf` (extra metric destinations), `config_hash.tf` (the pod-template hash that rolls Alloy)
+    * `modules/materialize-monitoring/`: the module. Concern per file — `values.tf` (composition order), `scheduling.tf`, `storage_class.tf` and `kube_state_metrics.tf` (subchart fan-outs), `destinations.tf` (extra metric destinations), `images.tf` (the `profiles/registry/` overlays as inputs), `config_hash.tf` (the pod-template hash that rolls Alloy)
       * `examples/{aws,gcp,azure,s3-static-credentials}/`: not deployable roots — plan targets for the tier-0 render check.
         Several clouds, because the chart's storage defaults are S3-shaped and an AWS-only example agrees with every default it fails to set
     * `test/generic-cloud/`: the tier-2 substrate — rustfs standing in for S3, CNPG for a managed Postgres. Provisions storage and credentials and stops there; it does not call the module
@@ -28034,6 +28053,73 @@ doesn't name it. For a private `var.issuer_ref`, set
 Setting this with no `var.issuer_ref` issues nothing, and the render says so.
 </td>
         <td class="tf-var-default"><code>[]</code></td>
+    </tr>
+    <tr>
+      <td class="tf-var-name"><a name="hardened_images" href="#hardened_images">hardened_<wbr>images</a></td>
+        <td class="tf-var-type"><em>schema</em></td>
+      <td class="tf-var-desc">Run a hardened-image vendor's builds in place of the upstream images. Null keeps the upstream
+images.
+
+| `vendor` | Images | `organization` |
+|---|---|---|
+| `chainguard` | `cgr.dev/ORGANIZATION/IMAGE` | Your Chainguard organization |
+| `docker-hardened-images` | `docker.io/ORGANIZATION/dhi-IMAGE` | The Docker Hub organization you mirror Docker Hardened Images into |
+
+Both registries need credentials, so set `image_pull_secrets` too.
+
+Each vendor is one of the chart's `profiles/registry/` overlays, and the overlay's comments
+list what to check before you roll it out. Alloy stays on the Materialize build, because the
+pipelines need its custom components. A hardened image runs as the user its vendor chose,
+which can differ from the user a subchart's `securityContext` names.
+
+Tags don't always carry over from the upstream image. The Chainguard overlay names a release
+line for each image, such as `v0.42`, because Chainguard keeps only the newest patch of a
+line. Those tags float to each new patch. The Docker Hardened Images overlay keeps the chart's
+tags and restates the ones it can. To set a tag yourself, use `additional_values`.
+</td>
+        <td class="tf-var-schema"><pre><code>object({
+    vendor       = string
+    organization = string
+  })</code></pre></td>
+    </tr>
+    <tr>
+      <td class="tf-var-name"><a name="image_pull_secrets" href="#image_pull_secrets">image_<wbr>pull_<wbr>secrets</a></td>
+        <td class="tf-var-type"><code>list(string)</code></td>
+      <td class="tf-var-desc">Names of `kubernetes.io/dockerconfigjson` Secrets to put on every pod the chart renders, for a
+registry that needs credentials.
+
+The module doesn't create the Secrets. Each one has to exist in every namespace the stack runs
+in before the apply: `namespace`, plus each namespace the chart's `split-namespace` profile
+adds.
+
+This is the chart's `profiles/registry/pull-secret.values.yaml`. No single Helm global reaches
+every subchart, so the module sets each key that one of them reads. The `Grafana` resource
+that `connections.grafana.mode: operator` renders isn't covered: put `imagePullSecrets` in the
+pod template of its `connections.grafana.operator.spec`.
+</td>
+        <td class="tf-var-default"><code>[]</code></td>
+    </tr>
+    <tr>
+      <td class="tf-var-name"><a name="image_registries" href="#image_registries">image_<wbr>registries</a></td>
+        <td class="tf-var-type"><code>map(string)</code></td>
+      <td class="tf-var-desc">Where to pull images from, keyed by the registry the chart names for them. Each value replaces
+its key at the front of every image reference, so it's a registry host with an optional path,
+such as `registry.example.com/dockerhub`. A registry you leave out keeps its images where they
+are.
+
+The chart's default images come from `docker.io`, `quay.io`, `ghcr.io`, and `registry.k8s.io`.
+The repository path and the tag carry over unchanged, so the target has to serve the same
+paths: a pull-through cache or a mirror with one project per upstream registry. For a mirror
+that serves every upstream under one path, give all of them the same value.
+
+With `hardened_images` set, the mapping also applies to the registry that vendor's images come
+from: `cgr.dev` for Chainguard, `docker.io` for Docker Hardened Images.
+
+This is the chart's `profiles/registry/mirror.values.yaml`. If your nodes already redirect
+pulls, through containerd's `hosts.toml` or an OpenShift `ImageDigestMirrorSet`, leave this
+empty, because a rewritten reference bypasses that redirect.
+</td>
+        <td class="tf-var-default"><code>map[]</code></td>
     </tr>
     <tr>
       <td class="tf-var-name"><a name="install_metrics_server" href="#install_metrics_server">install_<wbr>metrics_<wbr>server</a></td>

@@ -41,12 +41,12 @@ You may consider Garage or RustFS or MinIO for manually provisioned object stora
 | https://grafana.github.io/helm-charts | alloy(alloy-gateway) | 1.16.0 |
 | https://kubernetes-sigs.github.io/metrics-server | metrics-server | 3.14.0 |
 | [oci://ghcr.io/grafana-community/helm-charts](https://github.com/grafana-community/helm-charts) | grafana | 14.5.0 |
-| [oci://ghcr.io/grafana-community/helm-charts](https://github.com/grafana-community/helm-charts) | loki | 21.6.4 |
+| [oci://ghcr.io/grafana-community/helm-charts](https://github.com/grafana-community/helm-charts) | loki | 21.6.5 |
 | [oci://ghcr.io/grafana/helm-charts](https://github.com/grafana/helm-charts) | grafana-operator | 5.26.0 |
-| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | alertmanager | 2.5.1 |
-| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | kube-state-metrics | 9.0.1 |
+| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | alertmanager | 2.5.2 |
+| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | kube-state-metrics | 9.1.1 |
 | [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | prometheus-node-exporter(node-exporter) | 5.2.0 |
-| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | prometheus-postgres-exporter(postgres-exporter) | 8.2.5 |
+| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | prometheus-postgres-exporter(postgres-exporter) | 8.3.0 |
 | [oci://ghcr.io/thanos-community/helm-charts](https://github.com/thanos-community/helm-charts) | thanos | 0.49.0 |
 
 ## Values {#values}
@@ -6280,7 +6280,7 @@ that holds Loki's own HTTP port at phase 2.
   "pullPolicy": "IfNotPresent",
   "registry": "ghcr.io",
   "repository": "jkroepke/access-log-exporter",
-  "tag": "1.0.3"
+  "tag": "1.0.4"
 }</pre>
 </td>
       <td class="helm-value-desc">The access-log exporter sidecar, which turns the gateway's request log into Prometheus metrics.
@@ -8601,8 +8601,9 @@ Renovate can bump the server on its own cadence instead of only when a new
 chart release happens to carry one.
 
 A hardened rebuild is a drop-in swap: point `registry`/`repository` at it and
-keep the tag. Two published options track upstream Grafana versions and keep
-its entrypoint and layout, so a values change is the whole change:
+check the tag, which a vendor doesn't always spell or keep as upstream does.
+Two published options track upstream Grafana versions and keep its layout,
+so a values change is the whole change:
 
   * Chainguard Images — https://images.chainguard.dev/directory/image/grafana/overview
   * Docker Hardened Images — https://docs.docker.com/dhi/ (subscription;
@@ -8611,9 +8612,9 @@ its entrypoint and layout, so a values change is the whole change:
 `profiles/registry/` does this for the whole stack rather than for Grafana
 alone, and carries the pull-secret wiring that goes with it.
 
-Both ship no shell and no package manager, which is the point — and which
-also means `plugins` cannot work, since that installs at container start.
-Bake plugins into the image instead. See the note on `plugins` below.
+Neither ships a package manager, and the Docker Hardened Images runtime
+image ships no shell either. `plugins` depends on neither: the Grafana
+server installs that list itself. See the note on `plugins` below.
 
 Bitnami also publishes a hardened Grafana, but its images are built for
 Bitnami's own charts — Bitnami entrypoints, `/opt/bitnami` paths, UID 1001 —
@@ -8988,10 +8989,14 @@ egress to `grafana.com` on 443 and adds that download to every start and
 every restart — a startup dependency on a third-party service.
 
 For anything load-bearing, bake plugins into the image instead and point
-`image` at it. That is also the only option on a hardened base image, which
-ships no shell for `grafana cli` to run in. Pin an exact plugin version
-either way (`name@version`); an unpinned plugin silently changes underneath
-a pinned Grafana.
+`image` at it. Pin an exact plugin version either way (`name@version`); an
+unpinned plugin silently changes underneath a pinned Grafana.
+
+The subchart passes this list to the Grafana server as
+`GF_PLUGINS_PREINSTALL_SYNC`, and the server downloads and installs the
+plugins before it starts serving. Nothing runs in a shell or through
+`grafana cli`, so a hardened image without them installs plugins the same
+way.
 </td>
     </tr>
     <tr>
@@ -9075,7 +9080,7 @@ the StatefulSet, whose volumes do not follow; see
       <td class="helm-value-default"><pre>
 {
   "repository": "quay.io/prometheus/alertmanager",
-  "tag": "v0.35.0-distroless"
+  "tag": "v0.35.1-distroless"
 }</pre>
 </td>
       <td class="helm-value-desc">Alertmanager image, pinned here rather than inherited from the subchart's `appVersion`.
@@ -10101,7 +10106,7 @@ See the Terraform modules design doc for the full argument.
   "distroless": true,
   "registry": "quay.io",
   "repository": "prometheus/node-exporter",
-  "tag": "v1.12.1"
+  "tag": "v1.13.1"
 }</pre>
 </td>
       <td class="helm-value-desc">Container image. Split into registry / repository / tag so Renovate's `helm-values` manager can bump the exporter independently of the subchart version — the two move on different cadences and a chart release is not a prerequisite for a node_exporter CVE fix.  `distroless: true` appends `-distroless` to the tag, giving an image with no shell and no package manager. node_exporter reads the host's `/proc`, `/sys` and `/` — a shell in that container is a materially better foothold than a shell in most others, and nothing in our configuration needs one.
@@ -10544,7 +10549,7 @@ as one, name it in `externalDependencies.consensus` with `flavor: postgres`.
 {
   "registry": "quay.io",
   "repository": "prometheuscommunity/postgres-exporter",
-  "tag": "v0.20.1"
+  "tag": "v0.21.1"
 }</pre>
 </td>
       <td class="helm-value-desc">Container image, pinned here rather than inherited from the subchart's `appVersion`. So Renovate bumps the exporter on its own cadence, with its own release notes.
