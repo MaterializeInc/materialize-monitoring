@@ -34,6 +34,25 @@
   rules: [generic-api-key]
   secret: '<<ALNUM32>>'
 
+# A public key's name exempts its own value, not the next one in the line.
+- id: credential-after-public-key
+  line: 'public_key=<<HEX64>> secret_key=<<ALNUM40>>'
+  rules: [generic-api-key]
+  secret: '<<ALNUM40>>'
+
+# A line about an X.509 certificate exempts a key identifier only when no
+# separator comes between the two.
+- id: credential-between-x509-and-key-id
+  line: 'x509 cert for mzmon-gateway token: <<ALNUM32>> signing key: <<HEX40>>'
+  rules: [generic-api-key]
+  secret: '<<ALNUM32>>'
+
+# A hex key with nothing to say it's a public one.
+- id: hex-key-without-x509
+  line: 'rotated session ticket key: <<HEX64>>'
+  rules: [generic-api-key]
+  secret: '<<HEX64>>'
+
 - id: jwt-in-escaped-header-map
   line: '{"timestamp":"2026-11-08T16:49:29.676746Z","level":"DEBUG","fields":{"message":"request headers: {\"x-auth\": \"<<JWT>>\"}"},"target":"mz_http_util"}'
   rules: [jwt]
@@ -250,6 +269,40 @@
 
 - id: kernel-x509-key-id-after-key-version
   line: "integrity: Loaded X.509 cert 'Example Vendor: UEFI DB Key v20260706: <<HEX40>>'"
+
+- id: kernel-x509-key-id-revoked
+  line: "blacklist: Revoked X.509 cert 'Example Vendor: Example signing key: <<HEX40>>'"
+
+- id: x509-key-id-unquoted
+  line: 'saw x509 cert for mzmon-gateway with signing key: <<HEX40>>'
+
+# A public key, and the identifiers and fingerprints of one, by the field name.
+- id: x509-pubkey-digest
+  line: 'saw x509 pubkey sha256=<<HEX64>> for CN=mzmon-gateway'
+
+- id: ec-public-key-field
+  line: '{"algorithm":"id-ecPublicKey","ecPublicKey":"<<HEX64>>"}'
+
+- id: public-key-snake-case
+  line: 'peer added public_key=<<HEX64>>'
+
+- id: x509v3-subject-key-identifier
+  line: 'X509v3 Subject Key Identifier: <<HEX40>>'
+
+- id: x509v3-authority-key-identifier
+  line: 'X509v3 Authority Key Identifier: <<HEX40>>'
+
+- id: subject-key-id-with-space
+  line: 'trusting CA Subject Key ID: <<HEX40>>'
+
+- id: key-identifier-camel-case
+  line: '{"authorityKeyIdentifier":"<<HEX40>>"}'
+
+- id: signing-key-ski
+  line: 'loaded signing key SKI: <<HEX40>>'
+
+- id: key-fingerprint
+  line: 'imported key fingerprint=<<HEX40>>'
 
 - id: resource-name-prefix
   line: 'pod=mz2kq7x9vbn3-cluster-u1-replica-u1-gen-0-0 scheduled'
