@@ -564,7 +564,8 @@ These failures are loud, but they can read like chart bugs.
   component topology, replication-factor quorum, and writers or data sources aimed at a Thanos that isn't deployed.
 - [x] `[chart]` [Grafana](../grafana/#state): A render-time check **errors** on a `ReadWriteOnce` volume paired with a
   rolling update, and on a volume asked to back several replicas.
-- [x] `[chart]` [Grafana](../grafana/): **Probes** on `/api/health` (liveness and readiness) come from the subchart and are left at their defaults.
+- [x] `[chart]` [Grafana](../grafana/): **Readiness on `/api/health`, liveness on `/healthz`**, both left at the subchart's defaults,
+  so a database outage marks replicas unready without restarting them.
 - [x] `[chart]` [Grafana](../grafana/#plugins): **Bundled data source plugins stay at the image's versions**
   (`grafana.ini.plugins.preinstall_auto_update: false`), and a validator errors when the auto-update is turned back on.
 - [x] `[chart]` [Grafana](../grafana/#plugins): A validator errors when `grafana.extraEmptyDirMounts`,
