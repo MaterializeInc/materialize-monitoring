@@ -15,9 +15,80 @@ the component's version_paths. See reference/development/versioning.md and
 reference/development/releasing.md.
 -->
 
-## materialize-monitoring (Helm chart + Terraform module) v1.13.0 (Unreleased)
+## materialize-monitoring (Helm chart + Terraform module) v1.14.0 (Unreleased)
 
 _Changes Pending_
+
+## materialize-monitoring (Helm chart + Terraform module) v1.13.0
+
+* Update quay.io/prometheus/alertmanager Docker tag to v0.35.1
+    * [materialize-monitoring#794](https://github.com/MaterializeInc/materialize-monitoring/pull/794)
+    * [`v0.35.1`](https://redirect.github.com/prometheus/alertmanager/releases/tag/v0.35.1): 0.35.1 / 2026-11-24
+* Update ghcr.io/jkroepke/access-log-exporter Docker tag to v1.0.4
+    * [materialize-monitoring#792](https://github.com/MaterializeInc/materialize-monitoring/pull/792)
+    * [`v1.0.4`](https://redirect.github.com/jkroepke/access-log-exporter/compare/v1.0.3...v1.0.4)
+* Update quay.io/prometheus/node-exporter Docker tag to v1.13.1
+    * [materialize-monitoring#799](https://github.com/MaterializeInc/materialize-monitoring/pull/799)
+    * [`v1.13.1`](https://redirect.github.com/prometheus/node_exporter/releases/tag/v1.13.1): 1.13.1 / 2026-11-19
+* Update alertmanager Helm Chart to v2.5.2
+    * [materialize-monitoring#707](https://github.com/MaterializeInc/materialize-monitoring/pull/707)
+    * [`v2.5.2`](https://redirect.github.com/prometheus-community/helm-charts/releases/tag/alertmanager-2.5.2)
+* Update kube-state-metrics Helm Chart to v9.1.0
+    * [materialize-monitoring#783](https://github.com/MaterializeInc/materialize-monitoring/pull/783)
+    * [`v9.1.0`](https://redirect.github.com/prometheus-community/helm-charts/releases/tag/kube-state-metrics-9.1.0)
+* Add Terraform inputs for image registries, hardened images, and pull secrets
+    * [materialize-monitoring#788](https://github.com/MaterializeInc/materialize-monitoring/pull/788)
+    * The Terraform module adds `image_registries`, `hardened_images`, and `image_pull_secrets`, which apply the chart's `profiles/registry/` overlays without hand edits.
+    * `profiles/registry/chainguard.values.yaml` now sets a release-line tag, such as `v0.42`, for every image. These tags float to each new patch. To hold a patch, set an exact `tag` that you have confirmed is in your Chainguard organization.
+        * node-exporter and the postgres-exporter use `v1.13` and `v0.21`, one minor version ahead of the chart's pins, because Chainguard no longer publishes the pinned lines.
+        * The profile now maps the Loki gateway's access-log exporter and the postgres-exporter.
+        * The profile no longer moves the Thanos Ruler's rule-import sidecar, which stays on `docker.io/alpine/kubectl`.
+    * `profiles/registry/pull-secret.values.yaml` now covers the postgres-exporter.
+    * `grafana.plugins` works on hardened Grafana images. The docs no longer tell you to bake plugins into a derived image for that reason.
+* use the correct format for config.kubernetes.io/depends-on
+    * [materialize-monitoring#785](https://github.com/MaterializeInc/materialize-monitoring/pull/785)
+    * fixed: use the correct format for config.kubernetes.io/depends-on
+* Update Grafana to 13.3.2 and the Grafana Operator to v5.26.0
+    * [materialize-monitoring#782](https://github.com/MaterializeInc/materialize-monitoring/pull/782)
+    * **Upgrade `materialize-monitoring-crds` before `materialize-monitoring`.** Grafana Operator `v5.26.0` watches the new `GrafanaSilence` kind and fails to start until its CRD exists. The Terraform module already applies the CRDs release first.
+    * Grafana moves to `13.3.2`, a security release that fixes CVE-2026-107561 and CVE-2026-88960.
+    * Grafana Operator moves to `v5.26.0`, with its chart:
+        * The new `GrafanaSilence` CRD manages silences in Grafana Alerting. The CRDs chart installs it; `grafana-operator-crds.crds.grafanasilences.enabled` turns it off.
+        * The operator rejects a `GrafanaDashboard` that holds a v2 dashboard document before calling Grafana. Deliver v2 dashboards with `GrafanaManifest`, as the bundled dashboards do.
+        * `GrafanaNotificationPolicy` routes are ordered deterministically, and `GrafanaMuteTiming` entries stay in the `Grafana` status across operator restarts.
+    * The `grafana` subchart moves to `14.5.0`, which changes nothing this chart renders.
+* Update the loki, alloy, alertmanager, and node-exporter subcharts and three pinned images
+    * [materialize-monitoring#771](https://github.com/MaterializeInc/materialize-monitoring/pull/771)
+    * Subchart updates:
+        * `alertmanager` `2.5.1`. The Alertmanager image doesn't change: the chart already pins `v0.35.0`, and the `app.kubernetes.io/version` label now matches it.
+        * `alloy` `1.16.0`, for the agent and the gateway. The subchart's only change is its app version, `v1.22.0`, which is the Alloy release the chart's `mzmon-alloy` image already runs.
+        * `loki` `21.5.0`. None of the upstream changes reach what this chart renders: they touch the rollout operator, which this chart doesn't deploy, and an image tag the chart pins itself.
+        * `prometheus-node-exporter` `5.2.0`. The node-exporter DaemonSet's liveness and readiness probes now time out after 5 seconds instead of 1. The node-exporter image stays at `v1.12.1`.
+    * Image updates:
+        * The Alertmanager config reloader, `prometheus-config-reloader`, moves to `v0.95.2`. Its log lines now always put `ts` before `level`.
+        * Loki's cache metrics exporter, `memcached-exporter`, moves to `v0.18.0`. It exports more memcached statistics, including expired and flushed gets, extstore activity, and slab rebalancer activity. The metric registry doesn't list them, so only a destination at `minMetricImportance: all`, such as the bundled Thanos, receives them.
+        * The Loki gateway's `access-log-exporter` sidecar moves to `1.0.3`, a dependency-only release.
+
+### Dependencies
+
+* Included Pipelines @ v0.12.0..v0.13.0
+* Included Prometheus Scrapers @ v0.6.0..v0.7.0
+* <details><summary>Included mzmon-lib (shared library) @ v0.15.0..v0.16.0</summary>
+
+    * Update Rust crate anyhow to v1.0.105
+        * [materialize-monitoring#795](https://github.com/MaterializeInc/materialize-monitoring/pull/795)
+        * [`v1.0.105`](https://redirect.github.com/dtolnay/anyhow/releases/tag/1.0.105)
+    * Update Rust crate kube to v4.2.1
+        * [materialize-monitoring#796](https://github.com/MaterializeInc/materialize-monitoring/pull/796)
+        * [`v4.2.1`](https://redirect.github.com/kube-rs/kube/releases/tag/4.2.1)
+    * Update Rust crate clap to v4.6.10
+        * [materialize-monitoring#778](https://github.com/MaterializeInc/materialize-monitoring/pull/778)
+        * [`v4.6.10`](https://redirect.github.com/clap-rs/clap/blob/HEAD/CHANGELOG.md#4610---2026-11-24)
+        * [`v4.6.9`](https://redirect.github.com/clap-rs/clap/blob/HEAD/CHANGELOG.md#469---2026-11-20)
+    * Lock file maintenance (cargo)
+        * [materialize-monitoring#751](https://github.com/MaterializeInc/materialize-monitoring/pull/751)
+
+  </details>
 
 ## Benchmark Images v0.2.0 (Unreleased)
 
