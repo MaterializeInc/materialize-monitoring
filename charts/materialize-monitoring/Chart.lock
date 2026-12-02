@@ -22,7 +22,7 @@ dependencies:
   version: 2.5.2
 - name: kube-state-metrics
   repository: oci://ghcr.io/prometheus-community/charts
-  version: 9.1.0
+  version: 9.1.1
 - name: prometheus-node-exporter
   repository: oci://ghcr.io/prometheus-community/charts
   version: 5.2.0
@@ -32,5 +32,5 @@ dependencies:
 - name: prometheus-postgres-exporter
   repository: oci://ghcr.io/prometheus-community/charts
   version: 8.3.0
-digest: sha256:f52415b99b2a32425a030ba021155a0a0190b1b8cf0a6fd70d4abb00ed1039b2
-generated: "2026-12-01T19:14:23.841910396Z"
+digest: sha256:40ed219c76eb5623df317317f52c5055c52e91e946452148bb79689a57275e01
+generated: "2026-12-01T20:02:57.412198639Z"
