@@ -103,6 +103,7 @@ metadata:
   namespace: {{ include "mzmon.namespace" $ | quote }}
   annotations:
     {{- include "mzmon.annotations" $ | nindent 4 }}
+    {{- include "mzmon.grafanaOperator.dependsOn" $ | nindent 4 }}
   labels:
     {{- include "mzmon.labels" $ | nindent 4 }}
     {{- /*

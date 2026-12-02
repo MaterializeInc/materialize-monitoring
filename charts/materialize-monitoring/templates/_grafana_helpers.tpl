@@ -45,6 +45,26 @@ Usage:
 {{- end }}
 
 {{- /*
+Annotation that orders a resource after the bundled grafana-operator.
+
+Pulumi and other tools that apply the rendered manifests themselves run no Helm
+hooks, so the `pre-delete` cleanup never happens under them. They do read
+`config.kubernetes.io/depends-on`, and delete the resource, waiting out its
+finalizer, before they delete the operator. Helm ignores the annotation.
+
+Renders nothing when the operator is not part of this release.
+
+Usage:
+  annotations:
+    {{- include "mzmon.grafanaOperator.dependsOn" $ | nindent 4 }}
+*/}}
+{{- define "mzmon.grafanaOperator.dependsOn" -}}
+  {{- with index $.Subcharts "grafana-operator" -}}
+config.kubernetes.io/depends-on: {{ printf "apps/namespaces/%s/Deployment/%s" ( include "grafana-operator.namespace" . ) ( include "grafana-operator.fullname" . ) | quote }}
+  {{- end }}
+{{- end }}
+
+{{- /*
 Get the grafana-operator namespace.
 
 Usage:
