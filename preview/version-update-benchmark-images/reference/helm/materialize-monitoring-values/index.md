@@ -5612,6 +5612,18 @@ memory limiter's thresholds follow it (see `extraEnv`).
 </td>
     </tr>
     <tr>
+      <td class="helm-value-key">alloy-gateway<wbr>.controller<wbr>.podDisruptionBudget</td>
+      <td class="helm-value-type">object</td>
+      <td class="helm-value-default"><pre>
+{
+  "enabled": true,
+  "maxUnavailable": 1
+}</pre>
+</td>
+      <td class="helm-value-desc">Evict one gateway at a time. Each eviction reshards its targets onto the others, so several at once, at a release's peak, can push the rest past their memory. Set `minAvailable` only together with `maxUnavailable: null`; the subchart refuses both.
+</td>
+    </tr>
+    <tr>
       <td class="helm-value-key">alloy-gateway<wbr>.controller<wbr>.autoscaling<wbr>.horizontal<wbr>.targetMemoryUtilizationPercentage</td>
       <td class="helm-value-type">int</td>
       <td class="helm-value-default"><code>0</code></td>
@@ -6371,10 +6383,10 @@ https://grafana.com/docs/loki/latest/get-started/components/
       <td class="helm-value-default"><pre>
 {
   "enabled": true,
-  "minAvailable": 1
+  "maxUnavailable": 1
 }</pre>
 </td>
-      <td class="helm-value-desc">Configuration for pod disruption budget for the distributor microservice.
+      <td class="helm-value-desc">PDB for the distributor. One at a time, because it scales past two.
 </td>
     </tr>
     <tr>
@@ -6549,10 +6561,10 @@ https://grafana.com/docs/loki/latest/get-started/components/
       <td class="helm-value-default"><pre>
 {
   "enabled": true,
-  "minAvailable": 1
+  "maxUnavailable": 1
 }</pre>
 </td>
-      <td class="helm-value-desc">PDB for querier.
+      <td class="helm-value-desc">PDB for querier. One at a time, because it scales past two.
 </td>
     </tr>
     <tr>
@@ -6611,10 +6623,10 @@ https://grafana.com/docs/loki/latest/get-started/components/
       <td class="helm-value-default"><pre>
 {
   "enabled": true,
-  "minAvailable": 1
+  "maxUnavailable": 1
 }</pre>
 </td>
-      <td class="helm-value-desc">PDB for query-frontend.
+      <td class="helm-value-desc">PDB for query-frontend. One at a time, because it scales past two.
 </td>
     </tr>
     <tr>
@@ -7373,10 +7385,11 @@ If you want its recommendations without its actions, set
 }</pre>
 </td>
       <td class="helm-value-desc">Resource requests for Receive. Medium sizing.
-Memory is the cell to get right: budget ~3 KB per active series held. Each
-pod holds `replicationFactor / replicaCount` of the series, which is two
-thirds at the defaults; at `replicaCount == replicationFactor` **every pod
-holds every series**.
+Memory is the cell to get right, and it follows head series rather than
+active series; see Production Best Practices > Metrics (Thanos) for the
+per-series budget. Each pod holds `replicationFactor / replicaCount` of
+the series, which is two thirds at the defaults; at
+`replicaCount == replicationFactor` **every pod holds every series**.
 
 No memory limit, deliberately, and for a sharper reason than elsewhere in
 this chart: an OOM-kill drops the un-uploaded block window, and unlike
