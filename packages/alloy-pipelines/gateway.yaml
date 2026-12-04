@@ -934,11 +934,14 @@ blocks:
   # main-stream line. It would carry only the redactions finished in time, and
   # once labeled `shadow` it would read as a complete result.
   # loki_secretfilter_lines_timed_out_total still counts it.
+  #
+  # This instance writes a placeholder of its own, which secretfilterShadow
+  # keeps a copy by and then rewrites to the one the ingest instances write.
   - loki.secretfilter:
       label: shadow
       forward_to: ["loki.process.secretfilterShadow.receiver"]
       gitleaks_config: /etc/alloy/secretfilter-ingest.toml
-      redact_with: "<redacted:$SECRET_NAME>"
+      redact_with: "<redacted-shadow:$SECRET_NAME>"
       processing_timeout:
         function: coalesce
         arguments:
@@ -956,13 +959,14 @@ blocks:
         - stage.static_labels:
             values:
               secretfilter: shadow
-        # Every line without a placeholder from the shadow filter is a copy of a
-        # line the main stream already carries. inputPrefilter's card-number
-        # placeholder, <redacted:luhn>, doesn't count: the original carries it
-        # too. The expression matches a placeholder with any other name. The
-        # infra-alloy dashboard counts this reason as deliberate, not as loss.
+        # Every line without the shadow filter's own placeholder is a copy of a
+        # line the main stream already carries. Text the original carried
+        # can't pass for a redaction: inputPrefilter's <redacted:luhn>, a
+        # placeholder from a filter upstream, or Loki's log of a query that
+        # searched for `<redacted:`. The infra-alloy dashboard counts this
+        # reason as deliberate, not as loss.
         - stage.match:
-            selector: '{secretfilter="shadow"} !~ "<redacted:(?:[^l]|l[^u]|lu[^h]|luh[^n]|luhn[^>])"'
+            selector: '{secretfilter="shadow"} != "<redacted-shadow:"'
             action: drop
             drop_counter_reason: "secretfilter shadow"
         # The copies' own budget. inputProcessor's rate limits skip them, so a
@@ -974,6 +978,10 @@ blocks:
             burst: 1000
             drop: true
             by_label_name: namespace
+        # A stored copy reads as the ingest filter would have written it.
+        - stage.replace:
+            expression: "<(redacted-shadow):"
+            replace: redacted
 
   # --- main processing pipeline -----------
   # Receives only lines that passed a secret filter instance.

@@ -663,7 +663,7 @@ loki.secretfilter "shadow" {
 		loki.process.secretfilterShadow.receiver,
 	]
 	gitleaks_config = "/etc/alloy/secretfilter-ingest.toml"
-	redact_with = "<redacted:$SECRET_NAME>"
+	redact_with = "<redacted-shadow:$SECRET_NAME>"
 	processing_timeout = coalesce(sys.env("GATEWAY_SECRETFILTER_TIMEOUT"), "0s")
 	drop_on_timeout = true
 	origin_label = "container"
@@ -687,7 +687,7 @@ loki.process "secretfilterShadow" {
 	}
 
 	stage.match {
-		selector            = "{secretfilter=\"shadow\"} !~ \"<redacted:(?:[^l]|l[^u]|lu[^h]|luh[^n]|luhn[^>])\""
+		selector            = "{secretfilter=\"shadow\"} != \"<redacted-shadow:\""
 		action              = "drop"
 		drop_counter_reason = "secretfilter shadow"
 	}
@@ -697,6 +697,11 @@ loki.process "secretfilterShadow" {
 		burst         = 1000
 		drop          = true
 		by_label_name = "namespace"
+	}
+
+	stage.replace {
+		expression = "<(redacted-shadow):"
+		replace    = "redacted"
 	}
 }
 
