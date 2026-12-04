@@ -338,7 +338,6 @@ Sink health and correctness logs beyond the three Materialize log-derived defaul
 
 | Item | Status |
 |---|---|
-| [DEP-385] A gateway over its memory limiter's soft limit refuses its scrapes for hours: sizing, limiter placement, resharding | 🔨 |
 | [DEP-380] CNI monitors for Calico and Azure Network Policy Manager | ⬜ |
 | [DEP-126] Trace correlation as structured metadata in the log pipeline, without trace storage | ⬜ |
 | [CLO-76] Optional continuous profiling, off by default | ⬜ |
@@ -489,7 +488,6 @@ A design moves to **Shipped** when the rows it owns on this page are gone.
 [DEP-380]: https://linear.app/materializeinc/issue/DEP-380
 [DEP-382]: https://linear.app/materializeinc/issue/DEP-382
 [DEP-383]: https://linear.app/materializeinc/issue/DEP-383
-[DEP-385]: https://linear.app/materializeinc/issue/DEP-385
 [DEP-488]: https://linear.app/materializeinc/issue/DEP-488
 [DEP-489]: https://linear.app/materializeinc/issue/DEP-489
 [DEP-490]: https://linear.app/materializeinc/issue/DEP-490

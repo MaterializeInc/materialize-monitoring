@@ -1,0 +1,35 @@
+# Alloy gateway profile: large (L)
+#
+# Overlay on the chart defaults (medium). The Terraform module applies it for
+# `sizing = "large"`.
+#
+# Envelope: ~2.7M active series typical, up to `thanos-large`'s ~4M. Above that
+# is XL, which has no profile. The load test behind these numbers is in
+# Operating > Production Best Practices, "Sizing the gateway".
+#
+# `GOMEMLIMIT` and the memory limiter follow the memory limit through
+# `AUTOMEMLIMIT`, so this file doesn't restate them.
+
+tags:
+  alloy-gateway: true
+
+alloy-gateway:
+  alloy:
+    # -- ~1.2M series per pod: 200MiB plus 2.6KiB a series, under half of the
+    # 6.4GiB `GOMEMLIMIT`. Three pods hold ~900k each at 2.7M series, which
+    # leaves room for the pod that holds the largest target.
+    resources:
+      limits:
+        cpu: 2
+        memory: 8Gi
+      requests:
+        cpu: 2
+        memory: 8Gi
+
+  controller:
+    autoscaling:
+      horizontal:
+        # -- At ~50 cores per million samples a second, the 60% target runs
+        # four pods at 2.7M series and six at 4M. Ten leaves room for a release.
+        minReplicas: 3
+        maxReplicas: 10

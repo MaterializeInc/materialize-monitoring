@@ -1070,9 +1070,11 @@ Materialize, the filter is on whatever this input says.
       <td class="tf-var-desc">Deployment size. The chart's defaults target `medium`, and the small/large profiles are deltas
 from it, so `medium` intentionally applies no profile at all.
 
+`large` also applies `alloy-gateway-large`. A component with no profile at a size keeps the
+chart default.
+
 Profiles are read from the chart directory in this repository at the same commit as the pinned
-chart version, so they cannot drift from it. A profile that does not exist yet is skipped, which
-is how Thanos sizing will start applying once those profiles land.
+chart version, so they cannot drift from it.
 </td>
         <td class="tf-var-default"><code>medium</code></td>
     </tr>

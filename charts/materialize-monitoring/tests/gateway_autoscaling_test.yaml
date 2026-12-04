@@ -34,6 +34,9 @@ tests:
       - equal:
           path: spec.metrics[0].resource.name
           value: cpu
+      - equal:
+          path: spec.metrics[0].resource.target.averageUtilization
+          value: 60
       # Exactly one metric: the subchart renders memory first when it is set, so
       # a re-added target would take index 0 and leave CPU at 1. Asserting the
       # length is what catches it rather than just the name above.
@@ -101,6 +104,17 @@ tests:
       - equal:
           path: spec.template.spec.containers[0].resources.requests.memory
           value: 2Gi
+
+  # A drain that evicts several gateways at once reshards their targets onto
+  # the rest. `maxUnavailable` holds that to one pod at any replica count.
+  - it: should allow one gateway eviction at a time
+    template: ../charts/alloy-gateway/templates/pdb.yaml
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
 
   - it: should scale down only after an hour, one pod at a time
     template: ../charts/alloy-gateway/templates/hpa.yaml

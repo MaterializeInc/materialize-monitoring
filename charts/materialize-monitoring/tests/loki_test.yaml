@@ -243,3 +243,32 @@ tests:
       - matchRegexRaw:
           pattern: 'maxUnavailable is [0-9]'
         not: true
+
+  # The autoscaled components evict one pod at a time at any replica count.
+  # The API server refuses a PDB that sets both fields.
+  - it: evicts one distributor at a time
+    template: ../charts/loki/templates/distributor/pdb.yaml
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
+
+  - it: evicts one querier at a time
+    template: ../charts/loki/templates/querier/pdb.yaml
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
+
+  - it: evicts one query-frontend at a time
+    template: ../charts/loki/templates/query-frontend/pdb.yaml
+    asserts:
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+      - notExists:
+          path: spec.minAvailable
