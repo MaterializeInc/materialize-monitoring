@@ -8,13 +8,54 @@ the component's version_paths. See reference/development/versioning.md and
 reference/development/releasing.md.
 -->
 
+## materialize-monitoring (Helm chart + Terraform module) v1.15.0 (Unreleased)
+
+_Changes Pending_
+
 ## materialize-monitoring Optional CRDs v0.5.0 (Unreleased)
 
 _Changes Pending_
 
-## materialize-monitoring (Helm chart + Terraform module) v1.14.0 (Unreleased)
+## materialize-monitoring (Helm chart + Terraform module) v1.14.0
 
-_Changes Pending_
+* Add alloy-gateway-large, tune thanos-large, and document L and XL sizing
+    * [materialize-monitoring#805](https://github.com/MaterializeInc/materialize-monitoring/pull/805)
+    * The Alloy gateway's HPA targets 60% CPU, up from 50%.
+    * The Alloy gateway and Loki's distributor, querier, and query-frontend PodDisruptionBudgets use `maxUnavailable: 1` instead of `minAvailable: 1`, so a drain evicts one pod at a time. If you set `minAvailable` on one of them, also set `maxUnavailable: null`; a budget can't carry both.
+    * New `profiles/alloy-gateway-large.values.yaml` sizes the gateway for large installs: 2 CPU / 8Gi pods and 3–10 replicas.
+    * The Terraform module applies `alloy-gateway-large` when `sizing = "large"`. A large install's gateways need room for at least three 2-CPU, 8Gi pods; check your node pool before you upgrade.
+    * `thanos-large` sets `GOMEMLIMIT=10GiB` on Thanos Receive, raises its memory request from 8Gi to 12Gi, and raises its `ephemeral-storage` limit from 8Gi to 12Gi.
+* Update grafana Helm Chart to v14.7.1 - abandoned
+    * [materialize-monitoring#812](https://github.com/MaterializeInc/materialize-monitoring/pull/812)
+    * [`v14.7.1`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/grafana-14.7.1)
+    * [`v14.7.0`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/grafana-14.7.0)
+    * [`v14.6.1`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/grafana-14.6.1)
+    * [`v14.6.0`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/grafana-14.6.0)
+    * [`v14.5.1`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/grafana-14.5.1)
+* Order Grafana folders and datasources after grafana-operator
+    * [materialize-monitoring#810](https://github.com/MaterializeInc/materialize-monitoring/pull/810)
+    * `GrafanaFolder` and `GrafanaDatasource` resources carry a `config.kubernetes.io/depends-on` annotation naming the bundled grafana-operator Deployment
+        * Tools that honor it, such as Pulumi, now delete them before the operator
+* Update kube-state-metrics Helm Chart to v9.1.1
+    * [materialize-monitoring#803](https://github.com/MaterializeInc/materialize-monitoring/pull/803)
+    * [`v9.1.1`](https://redirect.github.com/prometheus-community/helm-charts/releases/tag/kube-state-metrics-9.1.1)
+* Update quay.io/prometheuscommunity/postgres-exporter Docker tag to v0.21.1
+    * [materialize-monitoring#800](https://github.com/MaterializeInc/materialize-monitoring/pull/800)
+* Update prometheus-postgres-exporter Helm Chart to v8.3.0
+    * [materialize-monitoring#784](https://github.com/MaterializeInc/materialize-monitoring/pull/784)
+    * [`v8.3.0`](https://redirect.github.com/prometheus-community/helm-charts/releases/tag/prometheus-postgres-exporter-8.3.0)
+
+### Dependencies
+
+* Included Pipelines @ v0.12.0..v0.13.0
+* Included Prometheus Scrapers @ v0.6.0..v0.7.0
+* <details><summary>Included mzmon-lib (shared library) @ v0.15.0..v0.16.0</summary>
+
+    * Update Rust crate hyper to v1.13.0
+        * [materialize-monitoring#801](https://github.com/MaterializeInc/materialize-monitoring/pull/801)
+        * [`v1.13.0`](https://redirect.github.com/hyperium/hyper/blob/HEAD/CHANGELOG.md#v1130-2026-11-23)
+
+  </details>
 
 ## materialize-monitoring (Helm chart + Terraform module) v1.13.0
 
