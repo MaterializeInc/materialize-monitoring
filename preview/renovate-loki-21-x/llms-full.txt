@@ -1398,7 +1398,7 @@ These are set on the `monitoring` module block rather than as root variables, so
 
 | Variable | Default | Notes |
 |---|---|---|
-| `sizing` | `"medium"` | `small`, `medium`, or `large`. The chart's defaults *are* medium, so that tier applies no overlay. Start at `small` for dev or a constrained node pool |
+| `sizing` | `"medium"` | `small`, `medium`, or `large`. The chart's defaults *are* medium, so that tier applies no overlay. Start at `small` for dev or a constrained node pool. `large` also sizes the Alloy gateway |
 | `node_selector` | `{}` | Reaches every centralized workload. **Not** the Alloy agent DaemonSet, which must run on every node — see [Scheduling](#scheduling) |
 | `tolerations` | `[]` | Reaches the agent too, since tolerations widen rather than narrow where a pod may run |
 | `namespace` | `"monitoring"` | Also the namespace half of every workload-identity subject |
@@ -2016,6 +2016,7 @@ Because every release takes the same values files, each one resolves a component
 The chart's defaults target a **medium** deployment, so the sizing profiles are deltas in either direction rather than a full configuration:
 
 Each backend has its own pair, because they size off different axes — Loki off log throughput, Thanos off active series and object count.
+The Alloy gateway sizes off active series as Thanos does, and has only a large profile, to pair with `thanos-large`.
 Pick one from each row you deploy; they compose.
 
 | Profile | Use |
@@ -2024,6 +2025,7 @@ Pick one from each row you deploy; they compose.
 | `profiles/loki-large.values.yaml` | high-volume logging |
 | `profiles/thanos-small.values.yaml` | dev, or a constrained node pool |
 | `profiles/thanos-large.values.yaml` | high-cardinality metrics; also enables the Thanos query-frontend and repoints the datasource at it |
+| `profiles/alloy-gateway-large.values.yaml` | the gateway in front of high-cardinality metrics; pair it with `thanos-large` |
 | *(none)* | medium — the chart defaults, for either backend |
 | `profiles/loki-test.values.yaml` | CI only: SingleBinary Loki on local filesystem, no object storage |
 | `profiles/kind.values.yaml` | CI only: shrinks **every** workload to fit one `kind` node. Sizing only — see below |
@@ -10216,9 +10218,10 @@ These failures are loud, but they can read like chart bugs.
   Thanos Receive, and Alertmanager.
   Receive's constraint sets `minDomains: 2` and `nodeTaintsPolicy: Honor`; Loki's drops the chart's default hard per-host anti-affinity.
   The Store Gateway, Query, and Query Frontend get soft spread on both axes, and the Compactor, a singleton, gets none.
-- [x] `[chart]` Disruption budgets: **PodDisruptionBudgets with `maxUnavailable: 1`** on Loki's ingesters, every Thanos
-  component, Grafana, and Alertmanager.
+- [x] `[chart]` Disruption budgets: **PodDisruptionBudgets with `maxUnavailable: 1`** on the Alloy gateway, Loki's
+  ingesters, distributors, queriers, and query-frontends, every Thanos component, Grafana, and Alertmanager.
   `maxUnavailable` scales with the replica count, and on a singleton `minAvailable: 1` would permit no eviction and hang node drains.
+  A drain during a release's peak therefore moves one pod's load at a time.
   Validators warn on `minAvailable` for a singleton, on several replicas with no budget, and on a Loki budget or rollout
   above 1, and error when the Receive budget exceeds what write quorum tolerates.
 - [x] `[chart]` [Loki](../loki/#ingester-durability): **The index-gateway and compactor are ephemeral too**, so they
@@ -10234,7 +10237,8 @@ These failures are loud, but they can read like chart bugs.
   component topology, replication-factor quorum, and writers or data sources aimed at a Thanos that isn't deployed.
 - [x] `[chart]` [Grafana](../grafana/#state): A render-time check **errors** on a `ReadWriteOnce` volume paired with a
   rolling update, and on a volume asked to back several replicas.
-- [x] `[chart]` [Grafana](../grafana/): **Probes** on `/api/health` (liveness and readiness) come from the subchart and are left at their defaults.
+- [x] `[chart]` [Grafana](../grafana/): **Readiness on `/api/health`, liveness on `/healthz`**, both left at the subchart's defaults,
+  so a database outage marks replicas unready without restarting them.
 - [x] `[chart]` [Grafana](../grafana/#plugins): **Bundled data source plugins stay at the image's versions**
   (`grafana.ini.plugins.preinstall_auto_update: false`), and a validator errors when the auto-update is turned back on.
 - [x] `[chart]` [Grafana](../grafana/#plugins): A validator errors when `grafana.extraEmptyDirMounts`,
@@ -10257,6 +10261,8 @@ Skip one of these and the stack runs short of resources, or costs more than it n
   record the measured sustained rate and 5-minute burst it's based on.
 - [ ] `[operator]` [Thanos](../thanos/#choosing-a-thanos-profile): **Pick the Thanos profile** from inventory, and record the inventory it's based on.
   `thanos-small` and `thanos-large` are deltas from the chart defaults, which target medium.
+- [ ] `[operator]` [Alloy](../alloy/#sizing-the-gateway): **Size the gateway with Thanos.**
+  Use `alloy-gateway-large` wherever you use `thanos-large`; the Terraform module's `sizing = "large"` applies both.
 - [ ] `[operator]` [Thanos](../thanos/#thanos-measure-to-validate): Re-measure head series against the envelope after
   install, and after any change in collection count.
 - [ ] `[operator]` [Thanos](../thanos/#cost-control-metric-tiers): **To cut metrics cost, tighten `minMetricImportance`**, not the profile.
@@ -10305,8 +10311,8 @@ Skip one of these and the stack runs short of resources, or costs more than it n
   everything else identifying to **structured metadata**.
 - [x] `[chart]` [Alloy](../alloy/#cardinality): Per-level rate limits, a per-node pod-log rate cap in the agent
   (`AGENT_POD_LOG_RATE_LIMIT` / `AGENT_POD_LOG_BURST`), stale lines dropped (`older_than`), and oversized lines cut to fit Loki (`stage.truncate`).
-- [x] `[chart]` [Alloy](../alloy/#gateway-autoscaling): **Horizontal autoscaling on CPU only** (2–8 replicas, 50%), with
-  slow scale-down: only after an hour of low CPU, and one pod per ten minutes.
+- [x] `[chart]` [Alloy](../alloy/#gateway-autoscaling): **Horizontal autoscaling on CPU only** at 60% (2–8 replicas,
+  or 3–10 with `alloy-gateway-large`), with slow scale-down: only after an hour of low CPU, and one pod per ten minutes.
 - [x] `[chart]` [node-exporter](../node-exporter/#collectors): A collector **allowlist** rather than upstream defaults,
   so a node_exporter release can't add collectors behind you.
   Per-pod veths and kubelet per-pod mounts are excluded from the network and filesystem collectors.
@@ -10697,9 +10703,81 @@ Understand the backpressure semantics before you tune any of these.
 With `drop = true` it **sheds** load.
 The final safety limit sheds; the per-node and per-level limits are the tuning surface.
 
+## Sizing the gateway {#sizing-the-gateway}
+
+**Size the gateway by active series, the same axis as [Thanos](../thanos/#sizing-the-metrics-backend).**
+The gateway scrapes and forwards every series that Thanos stores, so its cost follows cardinality rather than node count or log volume:
+
+- **Memory** follows the series each pod holds.
+  For more information, see [Gateway memory](#gateway-memory).
+- **CPU** follows samples per second, which is active series divided by the scrape interval.
+  The autoscaler adds pods on CPU, so CPU sets the replica count.
+
+The chart's defaults are the M size.
+The `alloy-gateway-large` profile is a delta from them, and the Terraform module applies it with `sizing = "large"`.
+There's no small profile, because two medium pods already hold an S install's series.
+The L profile is sized for a typical large install of about 2.7M series, and holds up to the ~4M of the Thanos L envelope.
+Above that is XL, which has no profile; see [Scaling past large](#gateway-scaling-past-large).
+
+The following table gives each size's starting point.
+The last row follows from the memory rule: about 200MiB plus 2.6KiB per series, kept under half of `GOMEMLIMIT`.
+
+| | M (chart defaults) | L (`alloy-gateway-large`) |
+|---|---|---|
+| Pod, with requests equal to limits | 500m CPU / 2Gi | 2 CPU / 8Gi |
+| `GOMEMLIMIT`, 80% of the limit | 1.6GiB | 6.4GiB |
+| Replicas | 2–8 | 3–10 |
+| Series per pod, at most | ~240k | ~1.2M |
+
+Use the same size as your [Thanos profile](../thanos/#choosing-a-thanos-profile).
+Move to L sooner if either of the following happens at M:
+
+- The gateway's HPA stays near `maxReplicas`, which the `k8s-horizontalpodautoscaler-replicas-high` alert reports.
+- A gateway refuses scrapes, which the `alloy-gateway-refusing-scrapes` alert and the **Memory Limiter Refusals** panel report.
+
+**Size the pod for the largest target, not the average.**
+Clustering assigns each target to one pod, so all of a target's series land on that pod.
+The autoscaler acts on average CPU, so one pod that's hot because of a large target barely moves it.
+
+<details>
+<summary>Load-test results behind the L size</summary>
+
+A load test sent synthetic Materialize metrics through the gateway into Thanos Receive.
+At about 2.8M series, eight environments at the load generator's defaults, the gateways used about 4.5 CPU cores in all:
+
+- Eight 1-CPU, 4Gi pods ran at an HPA ceiling of 8, above their 50% CPU target, and the hottest pod's heap passed its 3.2GiB `GOMEMLIMIT`.
+- The same load on eight 2-CPU, 8Gi pods ran under 30% CPU, and the hottest heap stayed at 3.2–4.5GiB of 6.4GiB.
+- That's about 50 CPU cores per million samples a second.
+  At a 60% target, the L profile runs four pods at that load, and about six at 4M series.
+- A synthetic `environmentd` with 12,500 collections carried 124k series, and a `clusterd` about 10k.
+
+The install under test also scraped a few jobs from every replica instead of sharding them, so treat the CPU figure as an upper bound.
+
+</details>
+
+### Scaling past large {#gateway-scaling-past-large}
+
+Above about 4M series, sizing becomes yours to set, as it does for [Thanos](../thanos/#scaling-past-large).
+This page calls that size XL.
+A control plane that receives metrics from many installs is the usual case.
+
+Start from the L pod and raise `maxReplicas`.
+Grow the pod only when its largest target needs the room.
+
+<details>
+<summary>Load-test results at XL</summary>
+
+The same load test ran L-shaped pods with a ceiling of 20 replicas:
+
+- At 5.9M series, ten pods at a 60% target held the remote-write backlog under 1 second.
+- Through a release burst to 9.1M series, the autoscaler went to fourteen, and the backlog stayed under 1 second.
+
+</details>
+
 ## Gateway autoscaling {#gateway-autoscaling}
 
-The gateway scales horizontally **on CPU only**, from 2 to 8 replicas at a 50% target.
+The gateway scales horizontally **on CPU only**, at a 60% target.
+The chart's defaults run 2 to 8 replicas, and `alloy-gateway-large` runs 3 to 10.
 Memory is deliberately not an HPA metric, and it's worth understanding why before you add it back.
 
 Memory utilization doesn't say whether a gateway is short of memory, because the Go runtime lets the heap grow toward `GOMEMLIMIT` either way.
@@ -10713,6 +10791,9 @@ Every scale event reshards the scrape targets.
 A pod keeps the series of the targets it gave up until its write-ahead log checkpoints, so a gateway that flaps holds both shares at once.
 Scale-up stays fast.
 
+**Drains evict one gateway at a time** (`maxUnavailable: 1`), for the same reason.
+An eviction reshards the pod's targets onto the rest, so several at once during a release's peak could push the survivors past their memory.
+
 ## Gateway memory {#gateway-memory}
 
 Size gateway memory vertically, from the series it holds.
@@ -10723,6 +10804,7 @@ At `minReplicas`, each pod holds its share of every series in the cluster.
 Keep that under about half of `GOMEMLIMIT`.
 Past it, the garbage collector runs constantly, and the CPU it spends makes the autoscaler scale out for no other reason.
 The 2Gi default fits a medium install of about a quarter of a million series.
+The 8Gi `alloy-gateway-large` pod holds about 1.2M series; see [Sizing the gateway](#sizing-the-gateway).
 
 An explicit `GOMEMLIMIT` in `extraEnv` overrides the derived one and isn't kept in step with the limit.
 
@@ -11386,14 +11468,40 @@ To use 3, set `--receive.replication-factor=3` in `receive.extraArgs`, and resta
 This is the opposite axis from Loki, where bytes per second drives everything.
 Thanos keys off cardinality, and the derived quantities split across components:
 
-- **Receive memory** → **active series**.
-  Budget ~3 KB per series held.
+- **Receive memory** → **head series**, which run ahead of active series.
+  See [Receive memory follows the head](#thanos-receive-head).
 - **Receive CPU and local disk** → **ingested samples/sec**, which is active series ÷ scrape interval.
   Every scrape surface this chart generates defaults to **30s**.
 - **Store Gateway and Compactor** → **block volume under retention**.
 - **Query and Query Frontend** → **query concurrency**, independent of ingest.
 
 Those four move independently, which is why halving the scrape interval doubles Receive's CPU and disk while leaving its memory untouched.
+
+### Receive memory follows the head {#thanos-receive-head}
+
+Receive's memory is its TSDB head, and the head holds more than the active series.
+Receive cuts a block only once the head's oldest sample is more than 3 hours old.
+It checks every 2 hours, so the head can hold up to about 5 hours of series.
+Every series active in that window stays in memory, including series that a release has replaced.
+A release that gives every pod a new name holds both generations of series until the old ones age out of the head.
+
+Size Receive's memory from the head series at a release's peak, not from the steady state:
+
+- **Live data** is about 2.3KiB per head series.
+- **Without `GOMEMLIMIT`**, budget about 6KiB per head series.
+  Thanos sets none, so the Go garbage collector lets the heap reach about twice the live data before it collects.
+- **With `GOMEMLIMIT`**, the heap stays near the limit while the live data fits under it.
+  The `thanos-large` profile sets `GOMEMLIMIT=10GiB` with a 12Gi request and no memory limit.
+  Past `GOMEMLIMIT`, the collector spends CPU rather than the pod being killed.
+
+<details>
+<summary>Load-test results behind these numbers</summary>
+
+In a load test of Thanos v0.42.5 with no `GOMEMLIMIT`, Receive's live heap was about 2.3KiB per head series.
+Its working set ran at about twice that.
+The receiver that ran out of memory held 3.3M head series at 19.8GiB, about 6KiB each.
+
+</details>
 
 ### Choosing a profile {#choosing-a-thanos-profile}
 
@@ -11472,8 +11580,8 @@ The chart's defaults are the M column, and the `thanos-small` and `thanos-large`
 
 | Component | S | M | L |
 |---|---|---|---|
-| Receive (RF 2, `emptyDir`) | 3 × (250m / 1Gi) | 3 × (500m / 4Gi) | 6 × (1500m / 8Gi) |
-| Receive `ephemeral-storage` req / limit | 2Gi / 3Gi | 4Gi / 6Gi | 6Gi / 8Gi |
+| Receive (RF 2, `emptyDir`) | 3 × (250m / 1Gi) | 3 × (500m / 4Gi) | 6 × (1500m / 12Gi), `GOMEMLIMIT=10GiB` |
+| Receive `ephemeral-storage` req / limit | 2Gi / 3Gi | 4Gi / 6Gi | 6Gi / 12Gi |
 | Store Gateway | 2 × (100m / 1Gi) | 2 × (500m / 3Gi) | 2 × (1500m / 8Gi) |
 | Store Gateway **PVC** | 10Gi | 10Gi | 20Gi |
 | Compactor (singleton) | 1 × (500m / 1Gi) | 1 × (1 / 2Gi) | 1 × (3 / 8Gi) |
@@ -11628,6 +11736,21 @@ That second point is why the limits in [Per-size resources](#thanos-per-size-res
 the requests rather than matching them: **evicting Receive destroys exactly the un-uploaded window the replication
 factor exists to protect**, so a limit set tight enough to bite regularly would manufacture the failure this design avoids.
 
+**Set the limit for compaction, not for the steady state.**
+After Receive cuts a block, it checkpoints its write-ahead log.
+The checkpoint copies every sample newer than the block.
+Receive deletes the old segments only after the copy is written, so for a while much of the log is on disk twice.
+The first block after a restart is the worst case: it can cover only minutes, so the checkpoint copies nearly the whole log.
+At a 30s scrape interval, budget the limit at about 4KiB per head series at a release's peak, uploaded blocks included.
+
+<details>
+<summary>Load-test results behind this budget</summary>
+
+At 3.3M head series per receiver, disk use rose from about 8GiB to at least 12.1GiB during compaction.
+The kubelet evicted two receivers at their 12Gi limit, and each eviction deleted the blocks its pod hadn't uploaded.
+
+</details>
+
 > [!WARNING]
 >   **Size these against a node's *allocatable* ephemeral storage, not its disk size.**
 >   The two are nowhere near each other, and the gap is where this goes wrong.
@@ -11741,7 +11864,7 @@ the Store Gateway serves everything older.
 
 ## Scaling past large {#scaling-past-large}
 
-Above roughly 4M active series the profiles stop being a menu and become a starting point.
+Above roughly 4M active series, which these pages call XL, the profiles stop being a menu and become a starting point.
 Three things change, in the order they bite:
 
 1. **Add Receive replicas**, in multiples of the replication factor and the zone count, so streams shard evenly and no
@@ -15937,8 +16060,8 @@ You may consider Garage or RustFS or MinIO for manually provisioned object stora
 | https://grafana.github.io/helm-charts | alloy(alloy-agent) | 1.16.0 |
 | https://grafana.github.io/helm-charts | alloy(alloy-gateway) | 1.16.0 |
 | https://kubernetes-sigs.github.io/metrics-server | metrics-server | 3.14.0 |
-| [oci://ghcr.io/grafana-community/helm-charts](https://github.com/grafana-community/helm-charts) | grafana | 14.5.0 |
-| [oci://ghcr.io/grafana-community/helm-charts](https://github.com/grafana-community/helm-charts) | loki | 21.6.5 |
+| [oci://ghcr.io/grafana-community/helm-charts](https://github.com/grafana-community/helm-charts) | grafana | 14.7.1 |
+| [oci://ghcr.io/grafana-community/helm-charts](https://github.com/grafana-community/helm-charts) | loki | 21.6.6 |
 | [oci://ghcr.io/grafana/helm-charts](https://github.com/grafana/helm-charts) | grafana-operator | 5.26.0 |
 | [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | alertmanager | 2.5.2 |
 | [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | kube-state-metrics | 9.1.1 |
@@ -21509,6 +21632,18 @@ memory limiter's thresholds follow it (see `extraEnv`).
 </td>
     </tr>
     <tr>
+      <td class="helm-value-key">alloy-gateway<wbr>.controller<wbr>.podDisruptionBudget</td>
+      <td class="helm-value-type">object</td>
+      <td class="helm-value-default"><pre>
+{
+  "enabled": true,
+  "maxUnavailable": 1
+}</pre>
+</td>
+      <td class="helm-value-desc">Evict one gateway at a time. Each eviction reshards its targets onto the others, so several at once, at a release's peak, can push the rest past their memory. Set `minAvailable` only together with `maxUnavailable: null`; the subchart refuses both.
+</td>
+    </tr>
+    <tr>
       <td class="helm-value-key">alloy-gateway<wbr>.controller<wbr>.autoscaling<wbr>.horizontal<wbr>.targetMemoryUtilizationPercentage</td>
       <td class="helm-value-type">int</td>
       <td class="helm-value-default"><code>0</code></td>
@@ -22268,10 +22403,10 @@ https://grafana.com/docs/loki/latest/get-started/components/
       <td class="helm-value-default"><pre>
 {
   "enabled": true,
-  "minAvailable": 1
+  "maxUnavailable": 1
 }</pre>
 </td>
-      <td class="helm-value-desc">Configuration for pod disruption budget for the distributor microservice.
+      <td class="helm-value-desc">PDB for the distributor. One at a time, because it scales past two.
 </td>
     </tr>
     <tr>
@@ -22446,10 +22581,10 @@ https://grafana.com/docs/loki/latest/get-started/components/
       <td class="helm-value-default"><pre>
 {
   "enabled": true,
-  "minAvailable": 1
+  "maxUnavailable": 1
 }</pre>
 </td>
-      <td class="helm-value-desc">PDB for querier.
+      <td class="helm-value-desc">PDB for querier. One at a time, because it scales past two.
 </td>
     </tr>
     <tr>
@@ -22508,10 +22643,10 @@ https://grafana.com/docs/loki/latest/get-started/components/
       <td class="helm-value-default"><pre>
 {
   "enabled": true,
-  "minAvailable": 1
+  "maxUnavailable": 1
 }</pre>
 </td>
-      <td class="helm-value-desc">PDB for query-frontend.
+      <td class="helm-value-desc">PDB for query-frontend. One at a time, because it scales past two.
 </td>
     </tr>
     <tr>
@@ -23270,10 +23405,11 @@ If you want its recommendations without its actions, set
 }</pre>
 </td>
       <td class="helm-value-desc">Resource requests for Receive. Medium sizing.
-Memory is the cell to get right: budget ~3 KB per active series held. Each
-pod holds `replicationFactor / replicaCount` of the series, which is two
-thirds at the defaults; at `replicaCount == replicationFactor` **every pod
-holds every series**.
+Memory is the cell to get right, and it follows head series rather than
+active series; see Production Best Practices > Metrics (Thanos) for the
+per-series budget. Each pod holds `replicationFactor / replicaCount` of
+the series, which is two thirds at the defaults; at
+`replicaCount == replicationFactor` **every pod holds every series**.
 
 No memory limit, deliberately, and for a sharper reason than elsewhere in
 this chart: an OOM-kill drops the un-uploaded block window, and unlike
@@ -28565,9 +28701,11 @@ Materialize, the filter is on whatever this input says.
       <td class="tf-var-desc">Deployment size. The chart's defaults target `medium`, and the small/large profiles are deltas
 from it, so `medium` intentionally applies no profile at all.
 
+`large` also applies `alloy-gateway-large`. A component with no profile at a size keeps the
+chart default.
+
 Profiles are read from the chart directory in this repository at the same commit as the pinned
-chart version, so they cannot drift from it. A profile that does not exist yet is skipped, which
-is how Thanos sizing will start applying once those profiles land.
+chart version, so they cannot drift from it.
 </td>
         <td class="tf-var-default"><code>medium</code></td>
     </tr>
@@ -32591,7 +32729,6 @@ Sink health and correctness logs beyond the three Materialize log-derived defaul
 
 | Item | Status |
 |---|---|
-| [DEP-385] A gateway over its memory limiter's soft limit refuses its scrapes for hours: sizing, limiter placement, resharding | 🔨 |
 | [DEP-380] CNI monitors for Calico and Azure Network Policy Manager | ⬜ |
 | [DEP-126] Trace correlation as structured metadata in the log pipeline, without trace storage | ⬜ |
 | [CLO-76] Optional continuous profiling, off by default | ⬜ |
@@ -32742,7 +32879,6 @@ A design moves to **Shipped** when the rows it owns on this page are gone.
 [DEP-380]: https://linear.app/materializeinc/issue/DEP-380
 [DEP-382]: https://linear.app/materializeinc/issue/DEP-382
 [DEP-383]: https://linear.app/materializeinc/issue/DEP-383
-[DEP-385]: https://linear.app/materializeinc/issue/DEP-385
 [DEP-488]: https://linear.app/materializeinc/issue/DEP-488
 [DEP-489]: https://linear.app/materializeinc/issue/DEP-489
 [DEP-490]: https://linear.app/materializeinc/issue/DEP-490

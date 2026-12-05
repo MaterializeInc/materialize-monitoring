@@ -62,9 +62,81 @@ Understand the backpressure semantics before you tune any of these.
 With `drop = true` it **sheds** load.
 The final safety limit sheds; the per-node and per-level limits are the tuning surface.
 
+## Sizing the gateway {#sizing-the-gateway}
+
+**Size the gateway by active series, the same axis as [Thanos](../thanos/#sizing-the-metrics-backend).**
+The gateway scrapes and forwards every series that Thanos stores, so its cost follows cardinality rather than node count or log volume:
+
+- **Memory** follows the series each pod holds.
+  For more information, see [Gateway memory](#gateway-memory).
+- **CPU** follows samples per second, which is active series divided by the scrape interval.
+  The autoscaler adds pods on CPU, so CPU sets the replica count.
+
+The chart's defaults are the M size.
+The `alloy-gateway-large` profile is a delta from them, and the Terraform module applies it with `sizing = "large"`.
+There's no small profile, because two medium pods already hold an S install's series.
+The L profile is sized for a typical large install of about 2.7M series, and holds up to the ~4M of the Thanos L envelope.
+Above that is XL, which has no profile; see [Scaling past large](#gateway-scaling-past-large).
+
+The following table gives each size's starting point.
+The last row follows from the memory rule: about 200MiB plus 2.6KiB per series, kept under half of `GOMEMLIMIT`.
+
+| | M (chart defaults) | L (`alloy-gateway-large`) |
+|---|---|---|
+| Pod, with requests equal to limits | 500m CPU / 2Gi | 2 CPU / 8Gi |
+| `GOMEMLIMIT`, 80% of the limit | 1.6GiB | 6.4GiB |
+| Replicas | 2–8 | 3–10 |
+| Series per pod, at most | ~240k | ~1.2M |
+
+Use the same size as your [Thanos profile](../thanos/#choosing-a-thanos-profile).
+Move to L sooner if either of the following happens at M:
+
+- The gateway's HPA stays near `maxReplicas`, which the `k8s-horizontalpodautoscaler-replicas-high` alert reports.
+- A gateway refuses scrapes, which the `alloy-gateway-refusing-scrapes` alert and the **Memory Limiter Refusals** panel report.
+
+**Size the pod for the largest target, not the average.**
+Clustering assigns each target to one pod, so all of a target's series land on that pod.
+The autoscaler acts on average CPU, so one pod that's hot because of a large target barely moves it.
+
+<details>
+<summary>Load-test results behind the L size</summary>
+
+A load test sent synthetic Materialize metrics through the gateway into Thanos Receive.
+At about 2.8M series, eight environments at the load generator's defaults, the gateways used about 4.5 CPU cores in all:
+
+- Eight 1-CPU, 4Gi pods ran at an HPA ceiling of 8, above their 50% CPU target, and the hottest pod's heap passed its 3.2GiB `GOMEMLIMIT`.
+- The same load on eight 2-CPU, 8Gi pods ran under 30% CPU, and the hottest heap stayed at 3.2–4.5GiB of 6.4GiB.
+- That's about 50 CPU cores per million samples a second.
+  At a 60% target, the L profile runs four pods at that load, and about six at 4M series.
+- A synthetic `environmentd` with 12,500 collections carried 124k series, and a `clusterd` about 10k.
+
+The install under test also scraped a few jobs from every replica instead of sharding them, so treat the CPU figure as an upper bound.
+
+</details>
+
+### Scaling past large {#gateway-scaling-past-large}
+
+Above about 4M series, sizing becomes yours to set, as it does for [Thanos](../thanos/#scaling-past-large).
+This page calls that size XL.
+A control plane that receives metrics from many installs is the usual case.
+
+Start from the L pod and raise `maxReplicas`.
+Grow the pod only when its largest target needs the room.
+
+<details>
+<summary>Load-test results at XL</summary>
+
+The same load test ran L-shaped pods with a ceiling of 20 replicas:
+
+- At 5.9M series, ten pods at a 60% target held the remote-write backlog under 1 second.
+- Through a release burst to 9.1M series, the autoscaler went to fourteen, and the backlog stayed under 1 second.
+
+</details>
+
 ## Gateway autoscaling {#gateway-autoscaling}
 
-The gateway scales horizontally **on CPU only**, from 2 to 8 replicas at a 50% target.
+The gateway scales horizontally **on CPU only**, at a 60% target.
+The chart's defaults run 2 to 8 replicas, and `alloy-gateway-large` runs 3 to 10.
 Memory is deliberately not an HPA metric, and it's worth understanding why before you add it back.
 
 Memory utilization doesn't say whether a gateway is short of memory, because the Go runtime lets the heap grow toward `GOMEMLIMIT` either way.
@@ -78,6 +150,9 @@ Every scale event reshards the scrape targets.
 A pod keeps the series of the targets it gave up until its write-ahead log checkpoints, so a gateway that flaps holds both shares at once.
 Scale-up stays fast.
 
+**Drains evict one gateway at a time** (`maxUnavailable: 1`), for the same reason.
+An eviction reshards the pod's targets onto the rest, so several at once during a release's peak could push the survivors past their memory.
+
 ## Gateway memory {#gateway-memory}
 
 Size gateway memory vertically, from the series it holds.
@@ -88,6 +163,7 @@ At `minReplicas`, each pod holds its share of every series in the cluster.
 Keep that under about half of `GOMEMLIMIT`.
 Past it, the garbage collector runs constantly, and the CPU it spends makes the autoscaler scale out for no other reason.
 The 2Gi default fits a medium install of about a quarter of a million series.
+The 8Gi `alloy-gateway-large` pod holds about 1.2M series; see [Sizing the gateway](#sizing-the-gateway).
 
 An explicit `GOMEMLIMIT` in `extraEnv` overrides the derived one and isn't kept in step with the limit.
 
