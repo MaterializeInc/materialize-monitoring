@@ -100,6 +100,8 @@ _Changes Pending_
 
 ## Benchmark Images v0.2.0
 
+* Update gcr.io/distroless/cc-debian13 Docker digest to 2ff50a5
+    * [materialize-monitoring#817](https://github.com/MaterializeInc/materialize-monitoring/pull/817)
 * Update gcr.io/distroless/cc-debian13 Docker digest to e8343d4
     * [materialize-monitoring#789](https://github.com/MaterializeInc/materialize-monitoring/pull/789)
 * Update gcr.io/distroless/cc-debian13 Docker digest to dac90a2
