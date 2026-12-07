@@ -45,7 +45,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     cargo build --release --locked -p mz-monitoring-benchmark --no-default-features --target "${triple}"; \
     cp "target/${triple}/release/mz-monitoring-benchmark" /mz-monitoring-benchmark
 
-FROM gcr.io/distroless/cc-debian13@sha256:e8343d4a7da8bb210df0c3ea29de38bbadbba6c773bed0cd8bde506fca3a5c44
+FROM gcr.io/distroless/cc-debian13@sha256:2ff50a5ca32d33e00b1889977ea63e1baec14ae20cc6e0d4eb7559cf788934a0
 
 LABEL org.opencontainers.image.source="https://github.com/MaterializeInc/materialize-monitoring" \
     org.opencontainers.image.licenses="BSL-1.1" \
