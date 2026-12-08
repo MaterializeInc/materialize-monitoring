@@ -81,6 +81,13 @@ impl Generated {
                 break uuid;
             }
         };
+        // The same for the corpus's key IDs.
+        let hex40 = loop {
+            let h = pick(HEX, 40);
+            if shannon_entropy(&h) > 3.7 {
+                break h;
+            }
+        };
         let jwt = |payload: usize, pick: &mut dyn FnMut(&str, usize) -> String| {
             format!(
                 "eyJ{}.eyJ{}.{}",
@@ -105,7 +112,7 @@ impl Generated {
             ("ALNUM40", pick(ALNUM, 40)),
             ("HEX16", pick(HEX, 16)),
             ("HEX32", pick(HEX, 32)),
-            ("HEX40", pick(HEX, 40)),
+            ("HEX40", hex40),
             ("HEX64", pick(HEX, 64)),
         ]);
         Generated { values }
