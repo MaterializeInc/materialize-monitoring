@@ -1649,6 +1649,11 @@ variable "grafana_external_tls_secret_name" {
     cover its first name, which becomes `root_url` and the name the scrape
     verifies.
 
+    The scrape verifies the certificate against the system's public roots. If
+    a private CA issued it, as is common for a certificate another system
+    delivers, set `grafana.serviceMonitor.tlsConfig.ca` to that CA in
+    `additional_values`, or every scrape of Grafana fails.
+
     Grafana re-reads the certificate files hourly, so a renewed certificate is
     served within about an hour of the Secret changing, without a restart.
   EOT
