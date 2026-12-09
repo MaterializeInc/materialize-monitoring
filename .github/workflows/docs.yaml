@@ -49,13 +49,24 @@ jobs:
       # Keep this in lockstep with the `tool` pin in go.mod — the Makefile
       # builds that one, so a split would have CI and local builds rendering
       # with different Hugo versions. Renovate groups the two as "Hugo".
-      # `extended: true` is required: the book theme transpiles SCSS via
-      # libsass, which only the extended edition carries.
       - uses: peaceiris/actions-hugo@d1c81a15d4e6dca7086a17b9c2565cb70fd576bf # v3
         with:
           # renovate: datasource=github-releases packageName=gohugoio/hugo
-          hugo-version: "0.171.1"
-          extended: true
+          hugo-version: "0.172.0"
+
+      # The book theme's stylesheet is SCSS. Hugo compiles it with Dart Sass,
+      # its only Sass transpiler, which it runs as the `sass` binary on PATH.
+      # The runner is linux/amd64.
+      - name: Install Dart Sass
+        env:
+          # renovate: datasource=github-releases packageName=sass/dart-sass
+          DART_SASS_VERSION: 1.108.2
+        run: |
+          curl -sSLo /tmp/dart-sass.tar.gz \
+            "https://github.com/sass/dart-sass/releases/download/${DART_SASS_VERSION}/dart-sass-${DART_SASS_VERSION}-linux-x64.tar.gz"
+          tar -C "${RUNNER_TEMP}" -xzf /tmp/dart-sass.tar.gz
+          "${RUNNER_TEMP}/dart-sass/sass" --version
+          echo "${RUNNER_TEMP}/dart-sass" >> "${GITHUB_PATH}"
 
       - name: Cache Hugo module downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6

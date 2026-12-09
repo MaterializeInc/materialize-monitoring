@@ -200,7 +200,7 @@
       "abandonmentThreshold": null
     },
     {
-      "description": "Hugo is pinned twice: as a `tool` in go.mod, which is what the Makefile builds with `go run -tags extended`, and as `hugo-version` in the docs workflow, which installs a prebuilt binary. Group them so both move in a single PR. A split bump lets CI and local builds render with different Hugo versions, and that divergence is what let a non-extended local build hide behind a stale resource cache until an upgrade invalidated it.",
+      "description": "Hugo is pinned twice: as a `tool` in go.mod, which is what the Makefile runs with `go tool hugo`, and as `hugo-version` in the docs workflow, which installs a prebuilt binary. Group them so both move in a single PR. A split bump lets CI and local builds render with different Hugo versions, and that divergence is what let a non-extended local build hide behind a stale resource cache until an upgrade invalidated it.",
       "groupName": "Hugo",
       "matchPackageNames": ["github.com/gohugoio/hugo", "gohugoio/hugo"]
     },
