@@ -1200,3 +1200,4 @@ where an `additional_values` override put them. The namespaces have to exist bef
 | <a name="output_remote_write_url"></a> [remote_write_url](#output_remote_write_url) | Thanos Receive remote-write endpoint, for writers outside this stack. |
 | <a name="output_service_account_names"></a> [service_account_names](#output_service_account_names) | ServiceAccount names the chart renders for storage-bound components. |
 | <a name="output_workload_identity_subjects"></a> [workload_identity_subjects](#output_workload_identity_subjects) | `system:serviceaccount:<namespace>:<sa>` subjects for the components that bind to cloud object storage. Use these when building IRSA / Workload Identity trust policies. |
+
