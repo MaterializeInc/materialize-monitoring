@@ -1623,10 +1623,42 @@ variable "grafana_external_dns_names" {
     `grafana.serviceMonitor.tlsConfig.ca` to its CA in `additional_values`.
 
     Setting this with no `var.issuer_ref` issues nothing, and the render says so.
+    To serve a certificate you already hold, set
+    `var.grafana_external_tls_secret_name` as well.
   EOT
   type        = list(string)
   default     = []
   nullable    = false
+}
+
+variable "grafana_external_tls_secret_name" {
+  description = <<-EOT
+    Name of an existing Secret in Grafana's namespace that holds Grafana's
+    browser-facing certificate as `tls.crt` and `tls.key` (a `kubernetes.io/tls`
+    Secret).
+
+    Use it when something other than this release's cert-manager owns the
+    certificate, such as a wildcard that another system issues and delivers to
+    the cluster. Grafana serves HTTPS from it exactly as it does from a
+    certificate issued through `var.issuer_ref`, and the module requests no
+    browser-facing certificate of its own. `var.issuer_ref` then only signs the
+    internal certificates, and only when `var.internal_issuer_ref` is null. This
+    works with `var.certificates_enabled` off.
+
+    `var.grafana_external_dns_names` is still required. The certificate must
+    cover its first name, which becomes `root_url` and the name the scrape
+    verifies.
+
+    Grafana re-reads the certificate files hourly, so a renewed certificate is
+    served within about an hour of the Secret changing, without a restart.
+  EOT
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.grafana_external_tls_secret_name != ""
+    error_message = "grafana_external_tls_secret_name must not be empty; use null to leave it unset."
+  }
 }
 
 variable "certificate_duration" {

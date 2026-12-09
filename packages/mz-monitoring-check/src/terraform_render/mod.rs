@@ -235,7 +235,9 @@ const CHECKS: &[Check] = &[
     Check {
         name: "certificates::external",
         applies: |ctx| {
-            ctx.declares("certificates_enabled") && ctx.declares("grafana_external_dns_names")
+            ctx.declares("certificates_enabled")
+                && ctx.declares("grafana_external_dns_names")
+                && !checks::grafana::external_secret_supplied(ctx)
         },
         run: checks::certificates::external,
     },

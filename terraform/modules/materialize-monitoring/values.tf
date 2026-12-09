@@ -353,14 +353,18 @@ locals {
   # ----------------------------------------------------------------------------
   # A browser-facing certificate exists for Grafana behind an L4 load balancer,
   # which passes TCP through, so the only thing that can present it is Grafana.
-  # Issuing it therefore turns HTTPS on, with the same settings as the chart's
+  # Having one therefore turns HTTPS on, with the same settings as the chart's
   # `grafana-https` profile, which the chart's render check holds together.
   #
-  # Gated on the same condition as `certificates.external` in `wiring_values`.
-  grafana_https = var.certificates_enabled && var.issuer_ref != null && length(var.grafana_external_dns_names) > 0
+  # The certificate is issued from `var.issuer_ref`, which is what
+  # `certificates.external` in `wiring_values` is gated on, unless
+  # `var.grafana_external_tls_secret_name` names a Secret that already holds
+  # one.
+  grafana_external_issued = var.certificates_enabled && var.issuer_ref != null && length(var.grafana_external_dns_names) > 0 && var.grafana_external_tls_secret_name == null
+  grafana_https           = local.grafana_external_issued || (var.grafana_external_tls_secret_name != null && length(var.grafana_external_dns_names) > 0)
 
-  # The chart names the Secret `<fullname>-grafana-external-tls`.
-  grafana_external_secret = "${local.monitoring_fullname}-grafana-external-tls"
+  # The chart names the Secret it issues `<fullname>-grafana-external-tls`.
+  grafana_external_secret = coalesce(var.grafana_external_tls_secret_name, "${local.monitoring_fullname}-grafana-external-tls")
 
   # After `grafana_database_documents`, whose `extraSecretMounts` it restates.
   # `root_url` is the first external name. A caller's `additional_values` come
@@ -474,7 +478,8 @@ locals {
 
       # Browser-facing. Only when both an issuer and a name exist — either alone
       # issues nothing, and the chart refuses names without an issuer rather
-      # than silently doing nothing.
+      # than silently doing nothing. Not when the caller's own Secret holds the
+      # certificate.
       { for k, v in {
         external = {
           issuerRef = {
@@ -484,7 +489,7 @@ locals {
           }
           dnsNames = var.grafana_external_dns_names
         }
-      } : k => v if var.certificates_enabled && var.issuer_ref != null && length(var.grafana_external_dns_names) > 0 },
+      } : k => v if local.grafana_external_issued },
 
       { for k, v in { duration = var.certificate_duration } : k => v if var.certificates_enabled && var.certificate_duration != null },
       { for k, v in { renewBefore = var.certificate_renew_before } : k => v if var.certificates_enabled && var.certificate_renew_before != null },

@@ -556,8 +556,34 @@ doesn't name it. For a private `var.issuer_ref`, set
 `grafana.serviceMonitor.tlsConfig.ca` to its CA in `additional_values`.
 
 Setting this with no `var.issuer_ref` issues nothing, and the render says so.
+To serve a certificate you already hold, set
+`var.grafana_external_tls_secret_name` as well.
 </td>
         <td class="tf-var-default"><code>[]</code></td>
+    </tr>
+    <tr>
+      <td class="tf-var-name"><a name="grafana_external_tls_secret_name" href="#grafana_external_tls_secret_name">grafana_<wbr>external_<wbr>tls_<wbr>secret_<wbr>name</a></td>
+        <td class="tf-var-type"><code>string</code></td>
+      <td class="tf-var-desc">Name of an existing Secret in Grafana's namespace that holds Grafana's
+browser-facing certificate as `tls.crt` and `tls.key` (a `kubernetes.io/tls`
+Secret).
+
+Use it when something other than this release's cert-manager owns the
+certificate, such as a wildcard that another system issues and delivers to
+the cluster. Grafana serves HTTPS from it exactly as it does from a
+certificate issued through `var.issuer_ref`, and the module requests no
+browser-facing certificate of its own. `var.issuer_ref` then only signs the
+internal certificates, and only when `var.internal_issuer_ref` is null. This
+works with `var.certificates_enabled` off.
+
+`var.grafana_external_dns_names` is still required. The certificate must
+cover its first name, which becomes `root_url` and the name the scrape
+verifies.
+
+Grafana re-reads the certificate files hourly, so a renewed certificate is
+served within about an hour of the Secret changing, without a restart.
+</td>
+        <td class="tf-var-default"><code>&{}</code></td>
     </tr>
     <tr>
       <td class="tf-var-name"><a name="hardened_images" href="#hardened_images">hardened_<wbr>images</a></td>
@@ -1166,7 +1192,7 @@ where an `additional_values` override put them. The namespaces have to exist bef
 | <a name="output_grafana_admin_password"></a> [grafana_admin_password](#output_grafana_admin_password) | Grafana admin password. |
 | <a name="output_grafana_admin_secret_name"></a> [grafana_admin_secret_name](#output_grafana_admin_secret_name) | Name of the Secret holding the Grafana admin credentials. |
 | <a name="output_grafana_admin_user"></a> [grafana_admin_user](#output_grafana_admin_user) | Grafana admin username. |
-| <a name="output_grafana_url"></a> [grafana_url](#output_grafana_url) | In-cluster URL for Grafana, which is what the module deploys by default. It is HTTPS on port 443 when `grafana_external_dns_names` gives Grafana a certificate, and that certificate names the external hostnames rather than this one. The chart can expose Grafana through `grafana.ingress` or `grafana.service` supplied via `additional_values`; this output does not follow that, so use the external hostname you configured there instead. |
+| <a name="output_grafana_url"></a> [grafana_url](#output_grafana_url) | In-cluster URL for Grafana, which is what the module deploys by default. It is HTTPS on port 443 when `grafana_external_dns_names` gives Grafana a certificate, issued or from `grafana_external_tls_secret_name`, and that certificate names the external hostnames rather than this one. The chart can expose Grafana through `grafana.ingress` or `grafana.service` supplied via `additional_values`; this output does not follow that, so use the external hostname you configured there instead. |
 | <a name="output_logs_url"></a> [logs_url](#output_logs_url) | Loki read endpoint (the Loki gateway), which also serves the ruler's rule and alert state. `https` whenever `internal_tls` is not `off`, verified against the internal CA. Reads carry a tenant header; see the chart's datasource configuration. |
 | <a name="output_metrics_url"></a> [metrics_url](#output_metrics_url) | Thanos Query endpoint. Prometheus-API-compatible, so consumers of a Prometheus URL keep working against it. |
 | <a name="output_namespace"></a> [namespace](#output_namespace) | Namespace the monitoring stack is installed into. |
