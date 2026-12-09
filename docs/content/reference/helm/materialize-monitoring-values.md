@@ -6875,7 +6875,7 @@ https://grafana.com/docs/loki/latest/get-started/components/
 {
   "registry": "docker.io",
   "repository": "library/memcached",
-  "tag": "1.6.45-alpine"
+  "tag": "1.6.46-alpine"
 }</pre>
 </td>
       <td class="helm-value-desc">Memcached image for both caches, pinned here rather than left at the subchart's default.
