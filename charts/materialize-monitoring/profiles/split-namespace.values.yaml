@@ -53,6 +53,15 @@ grafana:
 alertmanager:
   namespaceOverride: alertmanager
 
+node-exporter:
+  namespaceOverride: node-exporter
+
+kube-state-metrics:
+  namespaceOverride: kube-state-metrics
+
+metrics-server:
+  namespaceOverride: metrics-server
+
 # ---------------------------------------------------------------------------
 # Cross-namespace allowances for the two rulers
 # ---------------------------------------------------------------------------
