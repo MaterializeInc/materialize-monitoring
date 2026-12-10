@@ -10895,6 +10895,9 @@ The chart adds rules for credentials that Materialize deployments carry and the 
 - Materialize app passwords (`mzp_…`).
 
 Identifier fields whose names say they aren't credentials, such as `token_id`, are exempt by name.
+So is a public key's identifier or fingerprint, a hash of the key, when the value is hex.
+The filter knows one by a field name such as `Subject Key Identifier`,
+or by an X.509 message that ends in one, such as the kernel's for each key it loads at boot.
 The bundled defaults change with each Alloy release; the project runs a corpus of positive and negative lines through the pinned Alloy version before each one ships.
 
 The filter scans the line and nothing else, so it has the following limits:
@@ -16066,7 +16069,7 @@ You may consider Garage or RustFS or MinIO for manually provisioned object stora
 | [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | alertmanager | 2.5.2 |
 | [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | kube-state-metrics | 9.1.1 |
 | [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | prometheus-node-exporter(node-exporter) | 5.2.0 |
-| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | prometheus-postgres-exporter(postgres-exporter) | 8.3.1 |
+| [oci://ghcr.io/prometheus-community/charts](https://github.com/prometheus-community/helm-charts) | prometheus-postgres-exporter(postgres-exporter) | 8.4.0 |
 | [oci://ghcr.io/thanos-community/helm-charts](https://github.com/thanos-community/helm-charts) | thanos | 0.49.0 |
 
 ## Values {#values}
@@ -29607,7 +29610,10 @@ A `stage.match` on the placeholder feeds `stage.metrics`, which counts changed l
 A third instance, `loki.secretfilter.shadow`, measures the rules without enforcing them.
 When `pipeline.logging.secretFilter.mode` is `shadow`, `inputPrefilter` also forwards every line to it, and `loki.process.secretfilterShadow` keeps only the lines it redacted, labels them `secretfilter="shadow"`, and passes them to `inputProcessor`.
 It drops the rest under the reason `secretfilter shadow`.
-The check ignores `<redacted:luhn>`, because the original carries that placeholder too.
+The shadow instance writes a placeholder of its own, `<redacted-shadow:RULE_ID>`, and the check looks for that.
+So text the original already carried can't pass for a redaction: `inputPrefilter`'s `<redacted:luhn>`, a placeholder from a filter upstream, or Loki's log of a query that searched for `<redacted:`.
+A last `stage.replace` rewrites a kept copy's placeholders to `<redacted:RULE_ID>`, so a stored copy reads as the ingest instances would have written it.
+`gateway_shadow_keep.rs` runs the branch on the pinned Alloy against each of these cases.
 Copies skip `inputProcessor`'s rate limits and have a per-namespace limit of their own in `secretfilterShadow`, 100 lines per second with a burst of 1,000.
 That way a rule that matches most of a namespace's lines can't spend the budget its originals need.
 The Alloy dashboard's guard-drops panel excludes everything `secretfilterShadow` drops, by component, because its limit drops under the same reason as the main path's.
