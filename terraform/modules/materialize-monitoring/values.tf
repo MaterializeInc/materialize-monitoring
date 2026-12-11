@@ -479,7 +479,8 @@ locals {
       # Browser-facing. Only when both an issuer and a name exist — either alone
       # issues nothing, and the chart refuses names without an issuer rather
       # than silently doing nothing. Not when the caller's own Secret holds the
-      # certificate.
+      # certificate: the chart is told its name instead, so the render accepts
+      # the mount even when the name is the one the chart would issue to.
       { for k, v in {
         external = {
           issuerRef = {
@@ -490,6 +491,9 @@ locals {
           dnsNames = var.grafana_external_dns_names
         }
       } : k => v if local.grafana_external_issued },
+      { for k, v in {
+        external = { existingSecret = var.grafana_external_tls_secret_name }
+      } : k => v if var.grafana_external_tls_secret_name != null },
 
       { for k, v in { duration = var.certificate_duration } : k => v if var.certificates_enabled && var.certificate_duration != null },
       { for k, v in { renewBefore = var.certificate_renew_before } : k => v if var.certificates_enabled && var.certificate_renew_before != null },

@@ -265,6 +265,30 @@ tests:
       - failedTemplate:
           errorPattern: "mounts mzmon-grafana-external-tls for its certificate, but nothing issues it"
 
+  - it: accepts the mounted certificate from an existing Secret of the issued name
+    values:
+      - ../profiles/grafana-https.values.yaml
+    set:
+      certificates.enabled: false
+      certificates.external.existingSecret: mzmon-grafana-external-tls
+    template: templates/validate.yaml
+    asserts:
+      - notFailedTemplate: {}
+
+  - it: issues no external certificate over an existing Secret
+    values:
+      - ../profiles/grafana-https.values.yaml
+    set:
+      certificates.external.existingSecret: mzmon-grafana-external-tls
+    template: templates/certificates.yaml
+    asserts:
+      - containsDocument:
+          apiVersion: cert-manager.io/v1
+          kind: Certificate
+          name: mzmon-grafana-external-tls
+          any: true
+        not: true
+
   - it: warns when cookie_secure is off
     values:
       - ../profiles/grafana-https.values.yaml
