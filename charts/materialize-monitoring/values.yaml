@@ -5010,7 +5010,7 @@ loki:
     image:
       registry: docker.io
       repository: library/memcached
-      tag: 1.6.45-alpine
+      tag: 1.6.46-alpine
   memcachedExporter:
     # -- Memcached exporter image for both caches, pinned here rather than left at the subchart's default.
     image:
