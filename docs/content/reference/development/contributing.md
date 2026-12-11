@@ -21,6 +21,7 @@ Install the toolchain once:
 | Python | 3.12+ (managed by `uv`) | `uv` reads `.python-version` and installs as needed |
 | Rust | 1.95+ via [`rustup`](https://rustup.rs/) | `curl https://sh.rustup.rs -sSf \| sh` |
 | Go | 1.22+ | `brew install go` — drives `hugo` and `helm-docs` via the `tool` directive in `go.mod` |
+| [Dart Sass](https://sass-lang.com/dart-sass/) | latest | `brew install sass/sass/sass` — needed for `make serve-docs`: Hugo compiles the docsite theme's SCSS with the `sass` binary on your `PATH`; CI pins its version in `docs.yaml` |
 | Helm | 3.x / 4.x | `brew install helm` |
 | Git LFS | latest | `brew install git-lfs` |
 | [Terraform](https://developer.hashicorp.com/terraform) | 1.3+ | `brew install terraform` — needed for `make terraform-check`; `terraform-docs` (`brew install terraform-docs`) regenerates the module reference |
