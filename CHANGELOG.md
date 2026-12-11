@@ -8,13 +8,100 @@ the component's version_paths. See reference/development/versioning.md and
 reference/development/releasing.md.
 -->
 
+## materialize-monitoring (Helm chart + Terraform module) v1.15.0 (Unreleased)
+
+_Changes Pending_
+
 ## materialize-monitoring Optional CRDs v0.5.0 (Unreleased)
 
 _Changes Pending_
 
-## materialize-monitoring (Helm chart + Terraform module) v1.14.0 (Unreleased)
+## materialize-monitoring (Helm chart + Terraform module) v1.14.0
 
-_Changes Pending_
+* terraform: let Grafana serve a certificate from an existing Secret
+    * [materialize-monitoring#827](https://github.com/MaterializeInc/materialize-monitoring/pull/827)
+    * The Terraform module adds `grafana_external_tls_secret_name`, which makes Grafana serve its browser-facing certificate from an existing `kubernetes.io/tls` Secret instead of one issued through `issuer_ref`. Set it together with `grafana_external_dns_names`.
+    * The chart adds `certificates.external.existingSecret`, which names a Secret that already holds Grafana's browser-facing certificate. The chart then issues none.
+* add split namespaces for a few more services
+    * [materialize-monitoring#826](https://github.com/MaterializeInc/materialize-monitoring/pull/826)
+    * profiles/split-namespace.values.yaml now configures separate namespaces for node-exporter, kube-state-metrics, and metrics-server if enabled.
+* Update loki Helm Chart to v21.6.6
+    * [materialize-monitoring#769](https://github.com/MaterializeInc/materialize-monitoring/pull/769)
+    * [`v21.6.6`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/loki-21.6.6)
+    * [`v21.6.5`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/loki-21.6.5)
+    * [`v21.6.4`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/loki-21.6.4)
+    * [`v21.6.3`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/loki-21.6.3)
+    * [`v21.6.2`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/loki-21.6.2)
+    * [`v21.6.1`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/loki-21.6.1)
+    * [`v21.6.0`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/loki-21.6.0)
+    * [`v21.5.1`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/loki-21.5.1)
+* Add alloy-gateway-large, tune thanos-large, and document L and XL sizing
+    * [materialize-monitoring#805](https://github.com/MaterializeInc/materialize-monitoring/pull/805)
+    * The Alloy gateway's HPA targets 60% CPU, up from 50%.
+    * The Alloy gateway and Loki's distributor, querier, and query-frontend PodDisruptionBudgets use `maxUnavailable: 1` instead of `minAvailable: 1`, so a drain evicts one pod at a time. If you set `minAvailable` on one of them, also set `maxUnavailable: null`; a budget can't carry both.
+    * New `profiles/alloy-gateway-large.values.yaml` sizes the gateway for large installs: 2 CPU / 8Gi pods and 3–10 replicas.
+    * The Terraform module applies `alloy-gateway-large` when `sizing = "large"`. A large install's gateways need room for at least three 2-CPU, 8Gi pods; check your node pool before you upgrade.
+    * `thanos-large` sets `GOMEMLIMIT=10GiB` on Thanos Receive, raises its memory request from 8Gi to 12Gi, and raises its `ephemeral-storage` limit from 8Gi to 12Gi.
+* Update grafana Helm Chart to v14.7.1 - abandoned
+    * [materialize-monitoring#812](https://github.com/MaterializeInc/materialize-monitoring/pull/812)
+    * [`v14.7.1`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/grafana-14.7.1)
+    * [`v14.7.0`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/grafana-14.7.0)
+    * [`v14.6.1`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/grafana-14.6.1)
+    * [`v14.6.0`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/grafana-14.6.0)
+    * [`v14.5.1`](https://redirect.github.com/grafana-community/helm-charts/releases/tag/grafana-14.5.1)
+* Order Grafana folders and datasources after grafana-operator
+    * [materialize-monitoring#810](https://github.com/MaterializeInc/materialize-monitoring/pull/810)
+    * `GrafanaFolder` and `GrafanaDatasource` resources carry a `config.kubernetes.io/depends-on` annotation naming the bundled grafana-operator Deployment
+        * Tools that honor it, such as Pulumi, now delete them before the operator
+* Update kube-state-metrics Helm Chart to v9.1.1
+    * [materialize-monitoring#803](https://github.com/MaterializeInc/materialize-monitoring/pull/803)
+    * [`v9.1.1`](https://redirect.github.com/prometheus-community/helm-charts/releases/tag/kube-state-metrics-9.1.1)
+* Update quay.io/prometheuscommunity/postgres-exporter Docker tag to v0.21.1
+    * [materialize-monitoring#800](https://github.com/MaterializeInc/materialize-monitoring/pull/800)
+* Update prometheus-postgres-exporter Helm Chart to v8.3.0
+    * [materialize-monitoring#784](https://github.com/MaterializeInc/materialize-monitoring/pull/784)
+    * [`v8.3.0`](https://redirect.github.com/prometheus-community/helm-charts/releases/tag/prometheus-postgres-exporter-8.3.0)
+
+### Dependencies
+
+* <details><summary>Included Pipelines @ v0.12.0..v0.13.0</summary>
+
+    * Exempt kernel key IDs, and keep only the shadow filter's own matches (DEP-313)
+        * [materialize-monitoring#808](https://github.com/MaterializeInc/materialize-monitoring/pull/808)
+        * The secret filter no longer redacts a public key's hex identifier or fingerprint, such as the subject key identifier in the kernel's boot message `Loaded X.509 cert '…'` or after openssl's `X509v3 Subject Key Identifier`.
+        * In shadow mode, the gateway stores a copy only for a line the shadow filter itself redacted. A line that already carried a `<redacted:…>` placeholder, such as Loki's log of a query that searched for one, is no longer stored as a shadow match.
+
+  </details>
+
+* Included Prometheus Scrapers @ v0.6.0..v0.7.0
+* <details><summary>Included mzmon-lib (shared library) @ v0.15.0..v0.16.0</summary>
+
+    * Update Rust crate rustls to v0.23.48
+        * [materialize-monitoring#822](https://github.com/MaterializeInc/materialize-monitoring/pull/822)
+    * Update Rust crate jsonschema to 0.64.0
+        * [materialize-monitoring#804](https://github.com/MaterializeInc/materialize-monitoring/pull/804)
+        * [`v0.64.1`](https://redirect.github.com/Stranger6667/jsonschema/blob/HEAD/CHANGELOG.md#0641---2026-12-02)
+        * [`v0.64.0`](https://redirect.github.com/Stranger6667/jsonschema/blob/HEAD/CHANGELOG.md#0640---2026-12-01)
+        * [`v0.63.2`](https://redirect.github.com/Stranger6667/jsonschema/blob/HEAD/CHANGELOG.md#0632---2026-11-26)
+        * [`v0.63.1`](https://redirect.github.com/Stranger6667/jsonschema/blob/HEAD/CHANGELOG.md#0631---2026-11-23)
+        * [`v0.63.0`](https://redirect.github.com/Stranger6667/jsonschema/blob/HEAD/CHANGELOG.md#0630---2026-11-22)
+        * [`v0.62.0`](https://redirect.github.com/Stranger6667/jsonschema/blob/HEAD/CHANGELOG.md#0620---2026-11-21)
+    * Update dependency filelock to v4.3.0 [SECURITY]
+        * [materialize-monitoring#815](https://github.com/MaterializeInc/materialize-monitoring/pull/815)
+        * [`v4.3.0`](https://redirect.github.com/tox-dev/filelock/releases/tag/4.3.0)
+        * [`v4.2.12`](https://redirect.github.com/tox-dev/filelock/releases/tag/4.2.12)
+        * [`v4.2.11`](https://redirect.github.com/tox-dev/filelock/releases/tag/4.2.11)
+        * [`v4.2.10`](https://redirect.github.com/tox-dev/filelock/releases/tag/4.2.10)
+        * [`v4.2.9`](https://redirect.github.com/tox-dev/filelock/releases/tag/4.2.9)
+        * [`v4.2.8`](https://redirect.github.com/tox-dev/filelock/releases/tag/4.2.8)
+        * [`v4.2.7`](https://redirect.github.com/tox-dev/filelock/releases/tag/4.2.7)
+        * [`v4.2.6`](https://redirect.github.com/tox-dev/filelock/releases/tag/4.2.6)
+        * [`v4.2.5`](https://redirect.github.com/tox-dev/filelock/releases/tag/4.2.5)
+    * Update Rust crate hyper to v1.13.0
+        * [materialize-monitoring#801](https://github.com/MaterializeInc/materialize-monitoring/pull/801)
+        * [`v1.13.0`](https://redirect.github.com/hyperium/hyper/blob/HEAD/CHANGELOG.md#v1130-2026-11-23)
+
+  </details>
 
 ## materialize-monitoring (Helm chart + Terraform module) v1.13.0
 
