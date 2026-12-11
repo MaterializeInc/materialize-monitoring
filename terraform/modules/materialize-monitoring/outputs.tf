@@ -14,7 +14,7 @@ output "chart_version" {
 }
 
 output "grafana_url" {
-  description = "In-cluster URL for Grafana, which is what the module deploys by default. It is HTTPS on port 443 when `grafana_external_dns_names` gives Grafana a certificate, and that certificate names the external hostnames rather than this one. The chart can expose Grafana through `grafana.ingress` or `grafana.service` supplied via `additional_values`; this output does not follow that, so use the external hostname you configured there instead."
+  description = "In-cluster URL for Grafana, which is what the module deploys by default. It is HTTPS on port 443 when `grafana_external_dns_names` gives Grafana a certificate, issued or from `grafana_external_tls_secret_name`, and that certificate names the external hostnames rather than this one. The chart can expose Grafana through `grafana.ingress` or `grafana.service` supplied via `additional_values`; this output does not follow that, so use the external hostname you configured there instead."
   value       = "${local.grafana_https ? "https" : "http"}://grafana.${local.namespace}.svc.cluster.local"
 }
 

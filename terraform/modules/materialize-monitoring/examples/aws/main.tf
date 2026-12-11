@@ -142,6 +142,13 @@ module "monitoring" {
   # the server pod happens to roll first.
   internal_tls = "authenticate"
 
+  # Grafana's browser-facing certificate from a Secret something else delivers,
+  # a wildcard for the whole domain say, rather than one this release issues.
+  # The gcp example covers issuing it; this one covers bring-your-own, so the
+  # render check sees both branches.
+  grafana_external_tls_secret_name = "example-wildcard-tls"
+  grafana_external_dns_names       = ["grafana.monitoring.example.com"]
+
   # The secret filter in shadow mode: every log line is scanned, and only the
   # lines it would have redacted are stored, already redacted, under
   # `secretfilter="shadow"`. Run it before `on` to see what the rules would

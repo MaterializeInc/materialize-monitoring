@@ -35,14 +35,22 @@ const MOUNT: &str = "/etc/secrets/grafana-db";
 const EXTERNAL_MOUNT: &str = "/etc/mzmon/grafana-external-tls";
 
 /// Whether the example gives Grafana a browser-facing certificate, which is
-/// what the module turns HTTPS on for.
+/// what the module turns HTTPS on for: one it issues, or one in a Secret the
+/// example names.
 pub fn https_enabled(ctx: &Ctx) -> bool {
-    ctx.declares("certificates_enabled")
-        && ctx.declares("issuer_ref")
-        && ctx.declares("grafana_external_dns_names")
+    ctx.declares("grafana_external_dns_names")
+        && (external_secret_supplied(ctx)
+            || (ctx.declares("certificates_enabled") && ctx.declares("issuer_ref")))
 }
 
-/// Grafana serves the browser-facing certificate the module issues for it.
+/// Whether the example names its own Secret for the browser-facing
+/// certificate, in which case the module issues none.
+pub fn external_secret_supplied(ctx: &Ctx) -> bool {
+    ctx.declares("grafana_external_tls_secret_name")
+}
+
+/// Grafana serves its browser-facing certificate: the one the module issues
+/// for it, or the one in the Secret the example names.
 pub fn serves_https(ctx: &Ctx) -> Result<()> {
     let grafana = ctx
         .rendered
@@ -52,12 +60,25 @@ pub fn serves_https(ctx: &Ctx) -> Result<()> {
         .rendered
         .config_entry("grafana", "grafana.ini")
         .unwrap_or_default();
-    let secret = ctx
+    let issued = ctx
         .rendered
         .of_kind("Certificate")
-        .find(|certificate| certificate.name().ends_with("grafana-external-tls"))
-        .and_then(|certificate| certificate.str_at("spec.secretName"))
-        .context("no external Grafana certificate rendered")?;
+        .find(|certificate| certificate.name().ends_with("grafana-external-tls"));
+    let secret = match ctx.declared_str("grafana_external_tls_secret_name") {
+        Some(supplied) => {
+            if let Some(certificate) = issued {
+                anyhow::bail!(
+                    "grafana_external_tls_secret_name supplies the certificate, but {} is \
+                     still rendered",
+                    certificate.name()
+                );
+            }
+            supplied
+        }
+        None => issued
+            .and_then(|certificate| certificate.str_at("spec.secretName"))
+            .context("no external Grafana certificate rendered")?,
+    };
     let host = ctx
         .declared("grafana_external_dns_names")
         .and_then(Value::as_array)

@@ -80,4 +80,13 @@ module "monitoring" {
   image_registries = {
     "docker.io" = "registry.example.com/dockerhub"
   }
+
+  # Grafana's browser-facing certificate from an existing Secret, with no
+  # cert-manager in the release at all (`certificates_enabled` stays off). The
+  # Secret carries the name the chart would issue to, as it does when a release
+  # that used to issue the certificate hands it to another owner. The aws
+  # example names a Secret of its own; this one makes the render check cover the
+  # name the chart also knows.
+  grafana_external_tls_secret_name = "mzmon-grafana-external-tls"
+  grafana_external_dns_names       = ["grafana.monitoring.example.com"]
 }

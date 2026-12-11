@@ -796,7 +796,8 @@ Usage:
   {{- $https := eq ( include "mzmon.grafana.scheme" $ ) "https" }}
   {{- $certs := $.Values.certificates | default dict }}
   {{- $external := $certs.external | default dict }}
-  {{- $externalIssued := and $certs.enabled ( dig "issuerRef" "name" "" $external ) ( $external.dnsNames ) }}
+  {{- $existingSecret := $external.existingSecret | default "" | toString }}
+  {{- $externalIssued := and $certs.enabled ( dig "issuerRef" "name" "" $external ) ( $external.dnsNames ) ( not $existingSecret ) }}
   {{- $externalSecret := printf "%s-grafana-external-tls" ( include "mzmon.fullname" $ ) }}
   {{- $mountsExternal := false }}
   {{- range $mount := ( dig "extraSecretMounts" list ( $.Values.grafana | default dict ) ) }}
@@ -831,8 +832,8 @@ Usage:
       {{- $warnings = append $warnings "Grafana serves HTTPS but grafana.ini.security.cookie_secure is not true, so browsers also send its session cookie over plain HTTP if anything ever serves Grafana's hostname that way. Set it to true." }}
     {{- end }}
 
-    {{- if and $mountsExternal ( not $externalIssued ) }}
-      {{- $errors = append $errors ( printf "Grafana mounts %s for its certificate, but nothing issues it: the chart renders that Certificate only with certificates.enabled, certificates.external.issuerRef.name and certificates.external.dnsNames all set. Grafana never starts without the Secret." $externalSecret ) }}
+    {{- if and $mountsExternal ( not $externalIssued ) ( ne $existingSecret $externalSecret ) }}
+      {{- $errors = append $errors ( printf "Grafana mounts %s for its certificate, but nothing issues it: the chart renders that Certificate only with certificates.enabled, certificates.external.issuerRef.name and certificates.external.dnsNames all set. Grafana never starts without the Secret. If a Secret of that name already holds the certificate, name it in certificates.external.existingSecret." $externalSecret ) }}
     {{- end }}
   {{- else if $externalIssued }}
     {{- $warnings = append $warnings ( printf "certificates.external issues %s, but Grafana serves plain HTTP (grafana.ini.server.protocol is %q), so nothing presents the certificate. Apply the grafana-https profile to have Grafana serve it, or clear certificates.external if a load balancer or Ingress terminates TLS with a certificate of its own." $externalSecret $protocol ) }}

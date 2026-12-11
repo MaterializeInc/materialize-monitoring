@@ -159,7 +159,7 @@ spec:
        issuer cannot sign `grafana.monitoring.svc`, and a self-signed root means
        nothing to a browser. */}}
 {{- $external := $certs.external | default dict }}
-{{- if and ( dig "issuerRef" "name" "" $external ) ( $external.dnsNames ) }}
+{{- if and ( dig "issuerRef" "name" "" $external ) ( $external.dnsNames ) ( not $external.existingSecret ) }}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
