@@ -248,6 +248,7 @@ Because every release takes the same values files, each one resolves a component
 The chart's defaults target a **medium** deployment, so the sizing profiles are deltas in either direction rather than a full configuration:
 
 Each backend has its own pair, because they size off different axes — Loki off log throughput, Thanos off active series and object count.
+The Alloy gateway sizes off active series as Thanos does, and has only a large profile, to pair with `thanos-large`.
 Pick one from each row you deploy; they compose.
 
 | Profile | Use |
@@ -256,6 +257,7 @@ Pick one from each row you deploy; they compose.
 | `profiles/loki-large.values.yaml` | high-volume logging |
 | `profiles/thanos-small.values.yaml` | dev, or a constrained node pool |
 | `profiles/thanos-large.values.yaml` | high-cardinality metrics; also enables the Thanos query-frontend and repoints the datasource at it |
+| `profiles/alloy-gateway-large.values.yaml` | the gateway in front of high-cardinality metrics; pair it with `thanos-large` |
 | *(none)* | medium — the chart defaults, for either backend |
 | `profiles/loki-test.values.yaml` | CI only: SingleBinary Loki on local filesystem, no object storage |
 | `profiles/kind.values.yaml` | CI only: shrinks **every** workload to fit one `kind` node. Sizing only — see below |

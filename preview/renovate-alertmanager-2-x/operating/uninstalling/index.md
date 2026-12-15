@@ -66,6 +66,15 @@ Three cases still need you:
 >   Removing the CRDs is a separate `kubectl delete crd`, and that cascades to **every** `Grafana*` and `Prometheus*` custom resource in the cluster, including ones this stack did not create.
 >   Do it last, after the release is gone: with finalizers still pending, the CRD itself hangs in `Terminating`, which blocks re-installing the CRDs as well as removing them.
 
+## Tools that run no Helm hooks
+
+Some tools render the chart and apply the manifests themselves, so the `pre-delete` hook never runs.
+Pulumi's `helm.v4.Chart` is one.
+For those tools, the chart's `GrafanaFolder` and `GrafanaDatasource` resources carry a `config.kubernetes.io/depends-on` annotation that names the grafana-operator Deployment.
+A tool that honors the annotation, as Pulumi does, deletes those resources and waits for their finalizers before it deletes the operator.
+The annotation can't name a resource in another release, so the `GrafanaManifest` resources in the dashboards charts don't carry it.
+Delete those releases before this one.
+
 ## Ordered teardown, by hand
 
 This is what the hook automates. Do it yourself when the hook is unavailable — a release predating it, `--no-hooks`, or `enabled: false`.
