@@ -1033,6 +1033,7 @@ opposite rule and takes its own namespace; the chart handles both.
       <td class="helm-value-default"><pre>
 {
   "dnsNames": [],
+  "existingSecret": "",
   "issuerRef": {
     "group": "cert-manager.io",
     "kind": "ClusterIssuer",
@@ -1056,6 +1057,9 @@ The `grafana-https` profile sets all of that, and the render refuses an
 
 Leave `issuerRef.name` empty and nothing external is rendered, which is the
 right answer for an L7 load balancer holding a cloud-managed certificate.
+
+Set `existingSecret` when something other than this chart owns the
+certificate, and mount that Secret in place of the one the profile names.
 </td>
     </tr>
     <tr>
@@ -1065,6 +1069,13 @@ right answer for an L7 load balancer holding a cloud-managed certificate.
 []</pre>
 </td>
       <td class="helm-value-desc">Public DNS names to put on the certificate.
+</td>
+    </tr>
+    <tr>
+      <td class="helm-value-key">certificates<wbr>.external<wbr>.existingSecret</td>
+      <td class="helm-value-type">string</td>
+      <td class="helm-value-default"><code>""</code></td>
+      <td class="helm-value-desc">Name of a Secret in Grafana's namespace that already holds the browser-facing certificate. The chart then issues none, even with `issuerRef.name` and `dnsNames` set, so cert-manager never overwrites it, and the render accepts a Grafana that mounts it under any name, including `<fullname>-grafana-external-tls`.
 </td>
     </tr>
     <tr>
@@ -6932,7 +6943,7 @@ unconditional so the two modes share one code path.
     <tr>
       <td class="helm-value-key">loki<wbr>.lokiCanary</td>
       <td class="helm-value-type">h5</td>
-      <td class="helm-value-default"><code>{"enabled":true, "extraArgs":["-labelvalue=$(POD_NAMESPACE)", "-streamname=container", "-streamvalue=canary", "-query-append=| pod=\"$(POD_NAME)\" | stream=\"stdout\""], "extraEnv":[{"name":"POD_NAMESPACE", "valueFrom":{"fieldRef":{"fieldPath":"metadata.namespace"}}}], "image":{"registry":"docker.io", "repository":"grafana/loki-canary", "tag":"3.7.11"}, "kind":"Deployment", "labelname":"namespace", "lokiurl":"loki-query-frontend:3100", "priorityClassName":"monitoring-scalable", "push":false, "service":{"labels":{"monitoring.materialize.cloud/scrape-scheme":"plaintext", "prometheus.io/service-monitor":"false"}}, "tenant":{"name":"loki"}}</code></td>
+      <td class="helm-value-default"><code>{"enabled":true, "extraArgs":["-labelvalue=$(POD_NAMESPACE)", "-streamname=container", "-streamvalue=canary", "-query-append=| pod=\"$(POD_NAME)\" | stream=\"stdout\""], "extraEnv":[{"name":"POD_NAMESPACE", "valueFrom":{"fieldRef":{"fieldPath":"metadata.namespace"}}}], "image":{"registry":"docker.io", "repository":"grafana/loki-canary", "tag":"3.7.10"}, "kind":"Deployment", "labelname":"namespace", "lokiurl":"loki-query-frontend:3100", "priorityClassName":"monitoring-scalable", "push":false, "service":{"labels":{"monitoring.materialize.cloud/scrape-scheme":"plaintext", "prometheus.io/service-monitor":"false"}}, "tenant":{"name":"loki"}}</code></td>
       <td class="helm-value-desc">End-to-end write→read canary for meta-monitoring. On by default upstream; surfaced here because self-monitoring the log store is a first-class requirement for us.
 </td>
     </tr>
@@ -6943,7 +6954,7 @@ unconditional so the two modes share one code path.
 {
   "registry": "docker.io",
   "repository": "grafana/loki-canary",
-  "tag": "3.7.11"
+  "tag": "3.7.10"
 }</pre>
 </td>
       <td class="helm-value-desc">Canary image, pinned beside `loki.loki.image` and grouped with it in Renovate. Loki publishes the two from one release, so the tags match.
