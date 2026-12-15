@@ -244,7 +244,10 @@ A `stage.match` on the placeholder feeds `stage.metrics`, which counts changed l
 A third instance, `loki.secretfilter.shadow`, measures the rules without enforcing them.
 When `pipeline.logging.secretFilter.mode` is `shadow`, `inputPrefilter` also forwards every line to it, and `loki.process.secretfilterShadow` keeps only the lines it redacted, labels them `secretfilter="shadow"`, and passes them to `inputProcessor`.
 It drops the rest under the reason `secretfilter shadow`.
-The check ignores `<redacted:luhn>`, because the original carries that placeholder too.
+The shadow instance writes a placeholder of its own, `<redacted-shadow:RULE_ID>`, and the check looks for that.
+So text the original already carried can't pass for a redaction: `inputPrefilter`'s `<redacted:luhn>`, a placeholder from a filter upstream, or Loki's log of a query that searched for `<redacted:`.
+A last `stage.replace` rewrites a kept copy's placeholders to `<redacted:RULE_ID>`, so a stored copy reads as the ingest instances would have written it.
+`gateway_shadow_keep.rs` runs the branch on the pinned Alloy against each of these cases.
 Copies skip `inputProcessor`'s rate limits and have a per-namespace limit of their own in `secretfilterShadow`, 100 lines per second with a burst of 1,000.
 That way a rule that matches most of a namespace's lines can't spend the budget its originals need.
 The Alloy dashboard's guard-drops panel excludes everything `secretfilterShadow` drops, by component, because its limit drops under the same reason as the main path's.

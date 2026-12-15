@@ -542,9 +542,10 @@ These failures are loud, but they can read like chart bugs.
   Thanos Receive, and Alertmanager.
   Receive's constraint sets `minDomains: 2` and `nodeTaintsPolicy: Honor`; Loki's drops the chart's default hard per-host anti-affinity.
   The Store Gateway, Query, and Query Frontend get soft spread on both axes, and the Compactor, a singleton, gets none.
-- [x] `[chart]` Disruption budgets: **PodDisruptionBudgets with `maxUnavailable: 1`** on Loki's ingesters, every Thanos
-  component, Grafana, and Alertmanager.
+- [x] `[chart]` Disruption budgets: **PodDisruptionBudgets with `maxUnavailable: 1`** on the Alloy gateway, Loki's
+  ingesters, distributors, queriers, and query-frontends, every Thanos component, Grafana, and Alertmanager.
   `maxUnavailable` scales with the replica count, and on a singleton `minAvailable: 1` would permit no eviction and hang node drains.
+  A drain during a release's peak therefore moves one pod's load at a time.
   Validators warn on `minAvailable` for a singleton, on several replicas with no budget, and on a Loki budget or rollout
   above 1, and error when the Receive budget exceeds what write quorum tolerates.
 - [x] `[chart]` [Loki](../loki/#ingester-durability): **The index-gateway and compactor are ephemeral too**, so they
@@ -560,7 +561,8 @@ These failures are loud, but they can read like chart bugs.
   component topology, replication-factor quorum, and writers or data sources aimed at a Thanos that isn't deployed.
 - [x] `[chart]` [Grafana](../grafana/#state): A render-time check **errors** on a `ReadWriteOnce` volume paired with a
   rolling update, and on a volume asked to back several replicas.
-- [x] `[chart]` [Grafana](../grafana/): **Probes** on `/api/health` (liveness and readiness) come from the subchart and are left at their defaults.
+- [x] `[chart]` [Grafana](../grafana/): **Readiness on `/api/health`, liveness on `/healthz`**, both left at the subchart's defaults,
+  so a database outage marks replicas unready without restarting them.
 - [x] `[chart]` [Grafana](../grafana/#plugins): **Bundled data source plugins stay at the image's versions**
   (`grafana.ini.plugins.preinstall_auto_update: false`), and a validator errors when the auto-update is turned back on.
 - [x] `[chart]` [Grafana](../grafana/#plugins): A validator errors when `grafana.extraEmptyDirMounts`,
@@ -583,6 +585,8 @@ Skip one of these and the stack runs short of resources, or costs more than it n
   record the measured sustained rate and 5-minute burst it's based on.
 - [ ] `[operator]` [Thanos](../thanos/#choosing-a-thanos-profile): **Pick the Thanos profile** from inventory, and record the inventory it's based on.
   `thanos-small` and `thanos-large` are deltas from the chart defaults, which target medium.
+- [ ] `[operator]` [Alloy](../alloy/#sizing-the-gateway): **Size the gateway with Thanos.**
+  Use `alloy-gateway-large` wherever you use `thanos-large`; the Terraform module's `sizing = "large"` applies both.
 - [ ] `[operator]` [Thanos](../thanos/#thanos-measure-to-validate): Re-measure head series against the envelope after
   install, and after any change in collection count.
 - [ ] `[operator]` [Thanos](../thanos/#cost-control-metric-tiers): **To cut metrics cost, tighten `minMetricImportance`**, not the profile.
@@ -631,8 +635,8 @@ Skip one of these and the stack runs short of resources, or costs more than it n
   everything else identifying to **structured metadata**.
 - [x] `[chart]` [Alloy](../alloy/#cardinality): Per-level rate limits, a per-node pod-log rate cap in the agent
   (`AGENT_POD_LOG_RATE_LIMIT` / `AGENT_POD_LOG_BURST`), stale lines dropped (`older_than`), and oversized lines cut to fit Loki (`stage.truncate`).
-- [x] `[chart]` [Alloy](../alloy/#gateway-autoscaling): **Horizontal autoscaling on CPU only** (2–8 replicas, 50%), with
-  slow scale-down: only after an hour of low CPU, and one pod per ten minutes.
+- [x] `[chart]` [Alloy](../alloy/#gateway-autoscaling): **Horizontal autoscaling on CPU only** at 60% (2–8 replicas,
+  or 3–10 with `alloy-gateway-large`), with slow scale-down: only after an hour of low CPU, and one pod per ten minutes.
 - [x] `[chart]` [node-exporter](../node-exporter/#collectors): A collector **allowlist** rather than upstream defaults,
   so a node_exporter release can't add collectors behind you.
   Per-pod veths and kubelet per-pod mounts are excluded from the network and filesystem collectors.

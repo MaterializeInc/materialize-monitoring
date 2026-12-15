@@ -86,7 +86,7 @@ These are set on the `monitoring` module block rather than as root variables, so
 
 | Variable | Default | Notes |
 |---|---|---|
-| `sizing` | `"medium"` | `small`, `medium`, or `large`. The chart's defaults *are* medium, so that tier applies no overlay. Start at `small` for dev or a constrained node pool |
+| `sizing` | `"medium"` | `small`, `medium`, or `large`. The chart's defaults *are* medium, so that tier applies no overlay. Start at `small` for dev or a constrained node pool. `large` also sizes the Alloy gateway |
 | `node_selector` | `{}` | Reaches every centralized workload. **Not** the Alloy agent DaemonSet, which must run on every node — see [Scheduling](#scheduling) |
 | `tolerations` | `[]` | Reaches the agent too, since tolerations widen rather than narrow where a pod may run |
 | `namespace` | `"monitoring"` | Also the namespace half of every workload-identity subject |
@@ -348,6 +348,18 @@ grafana_external_dns_names = ["grafana.example.com"]
 Leaving it null with `certificates_enabled = true` bootstraps a self-signed root scoped to the release — right for the internal mesh, but meaningless to a browser, so a public name needs a real issuer.
 
 Setting `grafana_external_dns_names` with no `issuer_ref` issues nothing, and the plan says so. That combination is a **validation error**, not a silent no-op, precisely because it looks configured.
+
+If something else already delivers the certificate to the cluster, a wildcard for the whole domain say, name its Secret instead of an issuer:
+
+```hcl
+grafana_external_tls_secret_name = "example-wildcard-tls"
+grafana_external_dns_names       = ["grafana.example.com"]
+```
+
+The Secret must be a `kubernetes.io/tls` Secret in Grafana's namespace, and its certificate must cover the first name.
+Grafana serves it the same way, and the module requests no browser-facing certificate of its own.
+The scrape of Grafana verifies the certificate against the system's public roots.
+If a private CA issued it, set `grafana.serviceMonitor.tlsConfig.ca` to that CA in `additional_values`, or every scrape of Grafana fails.
 
 If instead an L7 load balancer terminates with a cloud-managed certificate (ACM, Google Certificate Manager, Azure Key Vault), the key never enters the cluster — leave this empty and attach the certificate by annotation through `grafana.service.annotations` in `additional_values`.
 
