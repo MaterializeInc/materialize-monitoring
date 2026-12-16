@@ -8,6 +8,10 @@ the component's version_paths. See reference/development/versioning.md and
 reference/development/releasing.md.
 -->
 
+## Container Images v0.12.0 (Unreleased)
+
+_Changes Pending_
+
 ## materialize-monitoring Optional CRDs v0.5.0 (Unreleased)
 
 _Changes Pending_
@@ -191,9 +195,16 @@ _Changes Pending_
 
 * Bootstrapped.
 
-## Container Images v0.11.0 (Unreleased)
+## Container Images v0.11.0
 
-_Changes Pending_
+* Update gcr.io/distroless/base-debian13 Docker digest to c2a088e
+    * [materialize-monitoring#816](https://github.com/MaterializeInc/materialize-monitoring/pull/816)
+* Update gcr.io/distroless/base-debian13 Docker digest to 1eb7e76
+    * [materialize-monitoring#786](https://github.com/MaterializeInc/materialize-monitoring/pull/786)
+* Update debian:13 Docker digest to 3cda3ca
+    * [materialize-monitoring#787](https://github.com/MaterializeInc/materialize-monitoring/pull/787)
+* Update gcr.io/distroless/base-debian13 Docker digest to 8bf71f4
+    * [materialize-monitoring#772](https://github.com/MaterializeInc/materialize-monitoring/pull/772)
 
 ## materialize-monitoring (Helm chart + Terraform module) v1.10.0
 
