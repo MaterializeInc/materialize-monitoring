@@ -8,9 +8,21 @@ the component's version_paths. See reference/development/versioning.md and
 reference/development/releasing.md.
 -->
 
-## materialize-monitoring Optional CRDs v0.5.0 (Unreleased)
+## materialize-monitoring Optional CRDs v0.6.0 (Unreleased)
 
 _Changes Pending_
+
+## materialize-monitoring Optional CRDs v0.5.0
+
+* Update prometheus-operator-crds Helm Chart to v33
+    * [materialize-monitoring#672](https://github.com/MaterializeInc/materialize-monitoring/pull/672)
+    * [`v33.0.2`](https://redirect.github.com/prometheus-community/helm-charts/releases/tag/prometheus-operator-crds-33.0.2)
+    * [`v33.0.1`](https://redirect.github.com/prometheus-community/helm-charts/releases/tag/prometheus-operator-crds-33.0.1)
+    * [`v33.0.0`](https://redirect.github.com/prometheus-community/helm-charts/releases/tag/prometheus-operator-crds-33.0.0)
+    * [`v32.0.2`](https://redirect.github.com/prometheus-community/helm-charts/releases/tag/prometheus-operator-crds-32.0.2)
+    * [`v32.0.1`](https://redirect.github.com/prometheus-community/helm-charts/releases/tag/prometheus-operator-crds-32.0.1)
+    * [`v32.0.0`](https://redirect.github.com/prometheus-community/helm-charts/releases/tag/prometheus-operator-crds-32.0.0)
+    * [`v31.0.1`](https://redirect.github.com/prometheus-community/helm-charts/releases/tag/prometheus-operator-crds-31.0.1)
 
 ## materialize-monitoring (Helm chart + Terraform module) v1.14.0 (Unreleased)
 
