@@ -10,7 +10,7 @@ dependencies:
   version: 21.6.6
 - name: thanos
   repository: oci://ghcr.io/thanos-community/helm-charts
-  version: 0.49.0
+  version: 0.64.0
 - name: grafana
   repository: oci://ghcr.io/grafana-community/helm-charts
   version: 14.7.1
@@ -32,5 +32,5 @@ dependencies:
 - name: prometheus-postgres-exporter
   repository: oci://ghcr.io/prometheus-community/charts
   version: 8.3.0
-digest: sha256:589e562076e5a859205aa3a73db17c900e368408069003b33c154f9645147042
-generated: "2026-12-05T03:14:25.687627059Z"
+digest: sha256:3b2d78a2c80117f52ba0402ada66604c2f8a49ec679ec67e629a4e89069bd30a
+generated: "2026-12-17T18:58:50.449632499Z"
