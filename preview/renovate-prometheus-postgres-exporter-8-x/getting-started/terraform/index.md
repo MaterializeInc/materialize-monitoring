@@ -349,6 +349,18 @@ Leaving it null with `certificates_enabled = true` bootstraps a self-signed root
 
 Setting `grafana_external_dns_names` with no `issuer_ref` issues nothing, and the plan says so. That combination is a **validation error**, not a silent no-op, precisely because it looks configured.
 
+If something else already delivers the certificate to the cluster, a wildcard for the whole domain say, name its Secret instead of an issuer:
+
+```hcl
+grafana_external_tls_secret_name = "example-wildcard-tls"
+grafana_external_dns_names       = ["grafana.example.com"]
+```
+
+The Secret must be a `kubernetes.io/tls` Secret in Grafana's namespace, and its certificate must cover the first name.
+Grafana serves it the same way, and the module requests no browser-facing certificate of its own.
+The scrape of Grafana verifies the certificate against the system's public roots.
+If a private CA issued it, set `grafana.serviceMonitor.tlsConfig.ca` to that CA in `additional_values`, or every scrape of Grafana fails.
+
 If instead an L7 load balancer terminates with a cloud-managed certificate (ACM, Google Certificate Manager, Azure Key Vault), the key never enters the cluster — leave this empty and attach the certificate by annotation through `grafana.service.annotations` in `additional_values`.
 
 With the certificate issued, Grafana serves HTTPS from it, with the settings the chart's `grafana-https` profile carries:
