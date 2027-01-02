@@ -11,7 +11,7 @@
 # The build runs on the builder's own platform and cross-compiles, so a
 # multi-arch build never compiles Rust under emulation. Without the Kubernetes
 # client the crate is pure Rust, so a cross linker is all a target needs.
-FROM --platform=$BUILDPLATFORM rust:1.98-slim-trixie@sha256:4cd829461bd5c4d511c32e269da9cb8929223b666519d8004e35fc8d1d771ab7 AS build
+FROM --platform=$BUILDPLATFORM rust:1.101-slim-trixie@sha256:80ef3a39857119e38e07dec5b547e64e0834a0454a94786fd3b4addf82d18f97 AS build
 
 ARG BUILDARCH
 ARG TARGETARCH
